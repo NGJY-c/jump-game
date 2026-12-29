@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>我的小游戏</title>
 <style>
+  :root { color-scheme: light; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
@@ -20,7 +21,7 @@
     display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 16px 18px;
     border-radius: 22px; background: rgba(255,255,255,.86); text-decoration: none;
     box-shadow: 0 10px 26px rgba(90,80,150,.13); border: 2px solid rgba(255,255,255,.9);
-    transition: transform .16s ease;
+    transition: transform .16s ease, box-shadow .16s ease;
   }
   .card:active { transform: scale(.97); }
   .emoji { font-size: 34px; line-height: 1; }
@@ -44,11 +45,11 @@
       <div class="arrow">›</div>
     </a>
 
-    <a class="card" href="match3.html">
-      <div class="emoji">🦌</div>
+    <a class="card" href="subway.html">
+      <div class="emoji">🚇</div>
       <div>
-        <div class="name">开心消消乐</div>
-        <div class="desc">12 关闯关，三消清屏，越往后越难</div>
+        <div class="name">地铁跑酷</div>
+        <div class="desc">三轨道奔跑，跳跃与滑铲躲障碍</div>
       </div>
       <div class="arrow">›</div>
     </a>

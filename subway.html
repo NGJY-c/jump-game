@@ -1,0 +1,2054 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>地铁跑酷 3D · Q版天团</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#080c16;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,sans-serif;
+    color:#eaf2ff;user-select:none}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;z-index:1}
+
+  .screen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;
+    padding:calc(14px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom));
+    overflow:hidden}
+  .hidden{display:none!important}
+
+  /* ===== 选人页（背景透明，露出 3D 预览） ===== */
+  #select{background:linear-gradient(180deg,rgba(6,10,20,.94) 0%,rgba(6,10,20,.55) 18%,rgba(6,10,20,.10) 34%,rgba(6,10,20,.10) 52%,rgba(6,10,20,.72) 68%,#05070d 82%,#05070d 100%)}
+  .brand{text-align:center;margin:0;pointer-events:none}
+  .brand h1{margin:0;font-size:clamp(22px,4.6vw,34px);letter-spacing:2px;
+    background:linear-gradient(100deg,#7dffd4,#5cc8ff 38%,#b98bff 72%,#ff86c8);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 4px 18px rgba(90,160,255,.35))}
+  .brand p{margin:4px 0 0;font-size:12px;color:#8fa4c6;letter-spacing:1px}
+
+  #selStage{flex:1 1 auto;min-height:0;position:relative;cursor:grab;touch-action:none}
+  #selStage.drag{cursor:grabbing}
+  .hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:12px;color:#9cb2d4;
+    letter-spacing:.5px;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+  .stagetools{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+  .miniBtn{pointer-events:auto;border:1px solid rgba(140,200,255,.34);background:rgba(10,18,34,.66);
+    color:#cfe2ff;font-size:12px;padding:8px 10px;border-radius:12px;font-family:inherit;cursor:pointer;
+    backdrop-filter:blur(6px)}
+  .miniBtn:active{transform:scale(.95)}
+
+  .selname{text-align:center;margin:2px 0 8px;pointer-events:none}
+  .selname b{font-size:17px;letter-spacing:1px}
+  .selname i{font-style:normal;font-size:12px;color:#8ea7c9;margin-left:8px}
+
+  .foot{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:2px}
+  .chips{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;width:100%;max-width:700px}
+  @media(max-width:760px){.chips{grid-template-columns:repeat(4,1fr);gap:6px;max-width:430px}}
+  .chip{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;
+    padding:4px 3px 5px;border-radius:12px;cursor:pointer;
+    background:linear-gradient(170deg,rgba(255,255,255,.10),rgba(255,255,255,.02));
+    border:1px solid rgba(255,255,255,.10);transition:transform .16s,border-color .16s,box-shadow .16s}
+  .chip:active{transform:scale(.97)}
+  .chip.sel{border-color:#57e8c2;box-shadow:0 0 0 2px rgba(87,232,194,.5),0 8px 24px rgba(20,200,160,.3);
+    background:linear-gradient(170deg,rgba(87,232,194,.2),rgba(87,232,194,.04))}
+  .chip img{width:100%;height:auto;aspect-ratio:1/1.12;object-fit:cover;display:block;border-radius:8px}
+  .chip span{font-size:10.5px;font-weight:600;letter-spacing:.2px;white-space:nowrap;color:#dbe7fa}
+  @media(min-width:761px){.chip span{font-size:11.5px}}
+  .chip.sel span{color:#8ff0d5}
+
+  .best{font-size:12px;color:#9fb3d1}
+  .best b{color:#ffd75e;font-size:15px;margin-left:4px}
+  .btn{border:0;cursor:pointer;font-family:inherit;font-weight:700;letter-spacing:1px;
+    padding:13px 48px;font-size:17px;border-radius:999px;color:#04211c;
+    background:linear-gradient(120deg,#7bffd0,#3ee0b8 55%,#37c8ff);
+    box-shadow:0 10px 30px rgba(56,224,186,.42),inset 0 -3px 0 rgba(0,0,0,.18);
+    transition:transform .15s}
+  .btn:active{transform:scale(.96)}
+  .btn.ghost{background:transparent;color:#cfe1ff;border:1px solid rgba(255,255,255,.22);
+    box-shadow:none;padding:12px 30px;font-size:15px;font-weight:600}
+  .tips{max-width:620px;text-align:center;font-size:11.5px;line-height:1.9;color:#8ea7c9}
+  .tips kbd{font-family:inherit;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);
+    border-radius:6px;padding:1px 6px;font-size:11px;color:#d8e8ff}
+  @media(max-height:720px){.tips{display:none}}
+  @media(max-width:520px){.tips{display:none}}
+
+  /* ===== HUD ===== */
+  #hud{position:fixed;inset:0;z-index:10;pointer-events:none;
+    padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom))}
+  .hud-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .hud-left{display:flex;flex-direction:column;gap:6px}
+  .scorebox{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;
+    text-shadow:0 3px 14px rgba(0,0,0,.6)}
+  .scorebox #score{font-size:clamp(26px,5vw,42px);font-weight:800;letter-spacing:1px;
+    background:linear-gradient(100deg,#fff,#a8e8ff 60%,#7dffd4);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .scorebox small{font-size:11px;color:#9fb3d1;letter-spacing:2px}
+  .pills{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;
+    padding:5px 11px;border-radius:999px;background:rgba(8,16,30,.62);
+    border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(6px)}
+  .pill b{font-variant-numeric:tabular-nums}
+  .hud-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  .icon-btn{pointer-events:auto;width:44px;height:44px;border-radius:14px;cursor:pointer;
+    background:rgba(8,16,30,.62);border:1px solid rgba(255,255,255,.14);color:#dfeaff;
+    font-size:18px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+  .icon-btn:active{transform:scale(.94)}
+  #fxbar{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .fxchip{font-size:12px;font-weight:700;padding:4px 9px;border-radius:10px;
+    background:rgba(8,16,30,.66);border:1px solid rgba(120,220,255,.4);color:#9fe8ff;
+    display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+  .fxchip .bar{width:52px;height:4px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+  .fxchip .bar i{display:block;height:100%;background:linear-gradient(90deg,#7dffd4,#43c6ff)}
+
+  #pad{position:fixed;z-index:12;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));
+    display:none;justify-content:space-between;padding:0 16px;pointer-events:none}
+  #pad.on{display:flex}
+  .padgrp{display:flex;gap:10px;pointer-events:auto}
+  .padbtn{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:21px;color:#e7f3ff;background:rgba(10,20,38,.58);border:1px solid rgba(140,200,255,.28);
+    backdrop-filter:blur(8px);box-shadow:0 8px 20px rgba(0,0,0,.35)}
+  .padbtn:active{background:rgba(70,200,255,.30);transform:scale(.94)}
+
+  .panel{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+    padding:20px;background:rgba(4,8,16,.72);backdrop-filter:blur(10px)}
+  .sheet{width:min(92vw,420px);border-radius:24px;padding:26px 24px 22px;text-align:center;
+    background:linear-gradient(175deg,rgba(38,56,96,.95),rgba(12,18,33,.98));
+    border:1px solid rgba(120,180,255,.25);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+  .sheet h2{margin:0 0 4px;font-size:24px;letter-spacing:2px}
+  .sheet .sub{font-size:12px;color:#8ea7c9;margin-bottom:18px}
+  .stats{display:flex;justify-content:center;gap:14px;margin:4px 0 18px}
+  .stat{flex:1;padding:12px 6px;border-radius:14px;background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.08)}
+  .stat i{display:block;font-style:normal;font-size:11px;color:#8ea7c9;margin-bottom:4px}
+  .stat b{font-size:22px;font-variant-numeric:tabular-nums;
+    background:linear-gradient(100deg,#fff,#9fe8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sheet .btn{width:100%;padding:14px 0;font-size:17px;margin-top:4px}
+  .sheet .btn + .btn{margin-top:10px}
+  .newrec{display:inline-block;font-size:11px;padding:3px 10px;border-radius:999px;
+    background:rgba(255,215,94,.16);color:#ffd75e;border:1px solid rgba(255,215,94,.4);margin-bottom:10px}
+  #loading{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    background:#070b14;color:#9fb3d1;font-size:14px;letter-spacing:1px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="loading">正在载入 3D 引擎…</div>
+
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hud-left">
+      <div class="scorebox"><span id="score">0</span><small>SCORE</small></div>
+      <div class="pills">
+        <span class="pill">🪙 <b id="coins">0</b></span>
+        <span class="pill">📏 <b id="dist">0</b> m</span>
+        <span class="pill" id="lifePill">❤️ <b>2</b></span>
+        <span class="pill">🛹 <b id="boardCnt">3</b></span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <button id="pauseBtn" class="icon-btn" aria-label="暂停">⏸</button>
+      <div id="fxbar"></div>
+    </div>
+  </div>
+</div>
+
+<div id="pad">
+  <div class="padgrp">
+    <div class="padbtn" data-act="left">◀</div>
+    <div class="padbtn" data-act="right">▶</div>
+  </div>
+  <div class="padgrp">
+    <div class="padbtn" data-act="board">🛹</div>
+    <div class="padbtn" data-act="down">▼</div>
+    <div class="padbtn" data-act="up">▲</div>
+  </div>
+</div>
+
+<!-- ===== 选角色 ===== -->
+<div id="select" class="screen">
+  <div class="brand">
+    <h1>地铁跑酷 3D · Q 版天团</h1>
+    <p>真三维角色 · 拖动可 360° 旋转查看全身</p>
+  </div>
+  <div id="selStage">
+    <div class="stagetools">
+      <button class="miniBtn" id="flipBtn">看背面</button>
+      <button class="miniBtn" id="faceBtn">看正面</button>
+      <button class="miniBtn" id="spinBtn">自动旋转</button>
+    </div>
+    <div class="hint">按住角色左右拖动即可旋转 · 前后左右都看得见</div>
+  </div>
+  <div class="selname"><b id="selName">皮衣少年</b><i id="selTag">机车皮衣 · 高冷</i></div>
+  <div class="foot">
+    <div class="chips" id="charGrid"></div>
+    <div class="best">历史最高分 <b id="bestShow">0</b></div>
+    <button class="btn" id="startBtn">开始跑酷</button>
+    <div class="tips">
+      <kbd>← →</kbd>/<kbd>A D</kbd> 换轨 · <kbd>↑</kbd>/<kbd>空格</kbd> 起跳 · <kbd>↓</kbd> 滑铲 · <kbd>B</kbd> 滑板 · <kbd>P</kbd> 暂停　｜　手机滑动操作<br>
+      首次磕碰列车员追上来（还剩 1 次机会），再磕一次即结束；滑板能挡下一次碰撞。
+    </div>
+  </div>
+</div>
+
+<!-- ===== 结算 ===== -->
+<div id="over" class="panel hidden">
+  <div class="sheet">
+    <div id="recBadge" class="newrec hidden">🎉 新纪录</div>
+    <h2>本次成绩</h2>
+    <div class="sub" id="overSub">被列车员追上了</div>
+    <div class="stats">
+      <div class="stat"><i>分数</i><b id="oScore">0</b></div>
+      <div class="stat"><i>距离</i><b id="oDist">0</b></div>
+      <div class="stat"><i>金币</i><b id="oCoins">0</b></div>
+    </div>
+    <button class="btn" id="againBtn">再跑一次</button>
+    <button class="btn ghost" id="changeBtn">换角色</button>
+  </div>
+</div>
+
+<!-- ===== 暂停 ===== -->
+<div id="pause" class="panel hidden">
+  <div class="sheet">
+    <h2>已暂停</h2>
+    <div class="sub">喘口气，随时继续</div>
+    <button class="btn" id="resumeBtn">继续跑</button>
+    <button class="btn ghost" id="quitBtn">回到选角色</button>
+  </div>
+</div>
+
+<script src="https://fastly.jsdelivr.net/npm/three@0.134.0/build/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+function boot(){
+  if (typeof THREE === 'undefined'){ setTimeout(boot, 400); return; }
+  document.getElementById('loading').classList.add('hidden');
+  init();
+}
+
+/* ================== 常量 ================== */
+var LANES = [-1.65, 0, 1.65];
+var GRAV  = 16;
+var CH    = 1.55;        // 角色世界高度
+var CAM_Y = 2.95, CAM_Z = -6.6, LOOK_Y = 1.32, LOOK_Z = 5.2;
+
+var CHARS = [
+  {name:'皮衣少年', tag:'机车皮衣 · 高冷',   hair:'#1c1c22', hairStyle:'parted',
+   outfit:{type:'jacket', main:'#1c1c1f', accent:'#c9ced6', pants:'#171718', shoes:'#141416', sleeve:'long'}},
+  {name:'白衫少年', tag:'白衬衫 · 银链',     hair:'#1c1c22', hairStyle:'parted',
+   outfit:{type:'shirt', main:'#fbf6f2', dark:'rgba(0,0,0,0.10)', chain:true, pants:'#141416', shoes:'#1a1a1c', sleeve:'short'}},
+  {name:'黑衫少年', tag:'黑衬衫 · 冷面',     hair:'#1a1a20', hairStyle:'swept',
+   outfit:{type:'shirt', main:'#1c1c1e', dark:'rgba(255,255,255,0.16)', chain:true, pants:'#141416', shoes:'#1a1a1c', sleeve:'short'}},
+  {name:'背带绅士', tag:'酒红衬衫 · 背带',   hair:'#1c1c22', hairStyle:'parted',
+   outfit:{type:'shirt', main:'#8e2b38', dark:'rgba(255,255,255,0.18)', suspenders:'#151518',
+           wrists:true, pants:'#151517', shoes:'#1a1a1c', sleeve:'long'}},
+  {name:'机长先生', tag:'飞行制服 · 肩章',   hair:'#1c1c22', hairStyle:'parted',
+   outfit:{type:'uniform', main:'#f9f7f3', accent:'#17171b', pants:'#232325', shoes:'#161618', sleeve:'short'}},
+  {name:'星钻礼服', tag:'亮片西装 · 闪耀',   hair:'#191921', hairStyle:'swept',
+   outfit:{type:'suit', main:'#121214', shirt:'#f8f7f5', accent:'#0e0e10', sparkle:true,
+           pants:'#1a1a1c', shoes:'#141416', sleeve:'long'}},
+  {name:'战术少校', tag:'战术背心 · 迷彩',   hair:'#1a1a20', hairStyle:'swept',
+   outfit:{type:'vest', main:'#17171a', accent:'#0d0d10', camo:true, pants:'#5c5744',
+           shoes:'#161618', sleeve:'long'}},
+  {name:'花语王子', tag:'白西装 · 紫花',     hair:'#1c1c22', hairStyle:'parted',
+   outfit:{type:'suit', main:'#fbfaf8', shirt:'#ffffff', accent:'#f7f6f4', flower:true,
+           pants:'#f8f7f5', shoes:'#f2f1ee', sleeve:'long'}}
+];
+
+/* ================== 状态 ================== */
+var G = {
+  state:'select', ci:0, t:0, travel:0, speed:11.5, scoreAcc:0, coins:0,
+  lives:2, best:parseFloat(localStorage.getItem('subway_best_v1')||'0')||0,
+  objs:[], pops:[], nextSpawn:30, invuln:0, penalty:0, boards:3, boardT:0,
+  fx:{magnet:0, jet:0, x2:0, shoes:0}, guardT:0
+};
+var PL = {lane:1, x:0, y:0, vy:0, slide:0, jump:false, lean:0, onGround:true, phase:0};
+
+/* ================== 音效 ================== */
+var AC=null;
+function sfx(type){
+  try{
+    if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==='suspended') AC.resume();
+    var t0=AC.currentTime, o=AC.createOscillator(), g=AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    var cfg={coin:[900,1500,'triangle',.05,.12],jump:[320,680,'sine',.05,.14],
+      slide:[240,120,'sawtooth',.035,.2],hit:[180,60,'square',.075,.3],
+      power:[520,1040,'triangle',.06,.32],over:[420,90,'sawtooth',.06,.65]}[type];
+    if(!cfg) return;
+    o.type=cfg[2]; o.frequency.setValueAtTime(cfg[0],t0);
+    if(type==='power'){ o.frequency.setValueAtTime(520,t0); o.frequency.setValueAtTime(760,t0+.08); o.frequency.setValueAtTime(1040,t0+.16); }
+    else o.frequency.exponentialRampToValueAtTime(cfg[1],t0+cfg[4]);
+    g.gain.setValueAtTime(cfg[3],t0); g.gain.exponentialRampToValueAtTime(.001,t0+cfg[4]+.02);
+    o.start(t0); o.stop(t0+cfg[4]+.03);
+  }catch(e){}
+}
+
+/* ================== 渲染器 ================== */
+var cv = document.getElementById('game');
+var W=1,H=1;
+var renderer, sceneG, camG, sceneP, camP;
+var keyLight, fillLight;
+var previewRoots=[], previewRot=[0,0,0,0,0,0,0,0], previewIdx=0, autoSpin=true, spinIdle=0;
+var playerRoot=null, player = {}, guardRoot=null, shadowBlob=null;
+
+function initRenderer(){
+  renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true, alpha:true, preserveDrawingBuffer:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+  renderer.setClearColor(0x000000, 0);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+  resize();
+}
+
+function resize(){
+  W = cv.clientWidth||window.innerWidth; H = cv.clientHeight||window.innerHeight;
+  renderer.setSize(W, H, false);
+  if (camG){ camG.aspect = W/H; camG.updateProjectionMatrix(); }
+  if (camP){ camP.aspect = W/H; camP.updateProjectionMatrix(); }
+  if (G && G.state==='select' && sceneP) framePreview();
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 200); });
+
+/* ================== 材质 & 工具 ================== */
+function mat(color, opt){
+  opt = opt||{};
+  var mm = new THREE.MeshStandardMaterial({
+    color:new THREE.Color(color).convertSRGBToLinear(),
+    roughness: opt.rough===undefined?0.82:opt.rough,
+    metalness: opt.metal===undefined?0.06:opt.metal,
+    emissive: opt.emissive?new THREE.Color(opt.emissive).convertSRGBToLinear():new THREE.Color(0x000000),
+    emissiveIntensity: opt.ei||0,
+    transparent: !!opt.transparent, opacity: opt.opacity===undefined?1:opt.opacity,
+    flatShading: false
+  });
+  mm.__cs = 1;
+  return mm;
+}
+function add(geo, m, x,y,z, parent, rz, ry){
+  var mesh = new THREE.Mesh(geo, m);
+  mesh.position.set(x||0, y||0, z||0);
+  if (rz) mesh.rotation.z = rz;
+  if (ry) mesh.rotation.y = ry;
+  mesh.castShadow = true;
+  (parent||sceneG).add(mesh);
+  return mesh;
+}
+function boxG(w,h,d){ return new THREE.BoxGeometry(w,h,d); }
+function sphG(r,s){ return new THREE.SphereGeometry(r, s||16, (s||16)*0.7|0); }
+function cylG(rt,rb,h,seg){ return new THREE.CylinderGeometry(rt,rb,h,seg||14); }
+
+
+/* 色彩空间修正：legacy 模式下 Color 被当成线性色，输出编码 sRGB 会把深色整体提亮；
+   把材质 baseColor/emissive 与贴图按 sRGB 解释，颜色才还原为设计稿里的深色 */
+function fixColorSpace(){
+  var sc = [sceneG, sceneP];
+  for (var i=0;i<sc.length;i++){
+    if (!sc[i]) continue;
+    sc[i].traverse(function(o){
+      var m = o.material; if (!m) return;
+      var list = Array.isArray(m)? m : [m];
+      for (var k=0;k<list.length;k++){
+        var mt = list[k]; if (!mt || mt.__cs) continue; mt.__cs = 1;
+        if (mt.color && mt.color.convertSRGBToLinear) mt.color.convertSRGBToLinear();
+        if (mt.emissive && mt.emissive.convertSRGBToLinear) mt.emissive.convertSRGBToLinear();
+        if (mt.map && mt.map.isCanvasTexture) mt.map.encoding = THREE.sRGBEncoding;
+      }
+    });
+  }
+}
+
+/* ================== 卡通材质 ================== */
+var TOON_GRAD = null;
+function toonGrad(){
+  if (TOON_GRAD) return TOON_GRAD;
+  var c = document.createElement('canvas'); c.width = 5; c.height = 1;
+  var g = c.getContext('2d');
+  var steps = ['#8f8f8f','#c2c2c2','#e6e6e6','#ffffff'];
+  for (var i=0;i<4;i++){ g.fillStyle=steps[i]; g.fillRect(i,0,1,1); }
+  var t = new THREE.CanvasTexture(c);
+  t.minFilter = THREE.NearestFilter; t.magFilter = THREE.NearestFilter;
+  TOON_GRAD = t;
+  return t;
+}
+function tm(color){
+  var m = new THREE.MeshToonMaterial({color:new THREE.Color(color).convertSRGBToLinear(), gradientMap:toonGrad()});
+  m.__cs = 1; return m;
+}
+function bm(color, opt){
+  opt = opt||{};
+  var m = new THREE.MeshBasicMaterial({color:new THREE.Color(color).convertSRGBToLinear(),
+    transparent: !!opt.opacity, opacity: opt.opacity===undefined?1:opt.opacity});
+  m.__cs = 1; return m;
+}
+
+/* ================== 角色建模（Q版三维小人 v3） ================== */
+
+function liftC(hex){
+  var c = new THREE.Color(hex);
+  var l = 0.2126*c.r + 0.7152*c.g + 0.0722*c.b;
+  if (l < 0.22){ c.lerp(new THREE.Color(0x6d7088), (0.22-l)/0.22*0.66); }
+  return c;
+}
+/* ================== 角色建模 v4：按 8 张立绘逐一复刻 ================== */
+/* 立绘共同特征：超大圆头（占全高约 42%）、上宽下窄的脸、大耳、蓬松黑短发、
+   大棕眼 + 粗黑上眼睑 + 双高光、粗黑眉、小鼻、微笑、粉腮红、窄肩短肢、大圆头皮鞋 */
+var HEAD_R = {x:0.302, y:0.316, z:0.290};
+var FACE_TEX = null;
+
+function faceTexture(){
+  if (FACE_TEX) return FACE_TEX;
+  var W = 512, H = 512;
+  var c = document.createElement('canvas'); c.width = W; c.height = H;
+  var g = c.getContext('2d');
+
+  /* 肤色底 + 上方略亮的额头 */
+  g.fillStyle = '#f8d6c3'; g.fillRect(0, 0, W, H);
+  var lg = g.createLinearGradient(0, 0, 0, H);
+  lg.addColorStop(0, 'rgba(255,238,226,0.55)');
+  lg.addColorStop(0.45, 'rgba(255,235,222,0.15)');
+  lg.addColorStop(1, 'rgba(226,178,158,0.30)');
+  g.fillStyle = lg; g.fillRect(0, 0, W, H);
+
+  /* 腮红 */
+  function blush(cx, cy, rr){
+    var rg = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+    rg.addColorStop(0, 'rgba(246,150,152,0.62)');
+    rg.addColorStop(0.55, 'rgba(246,150,152,0.34)');
+    rg.addColorStop(1, 'rgba(246,150,152,0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI*2); g.fill();
+  }
+  blush(70, 346, 78);
+  blush(442, 346, 78);
+
+  /* 眉毛（粗黑、外侧上扬内侧下压） */
+  g.strokeStyle = '#1a1a21'; g.lineCap = 'round';
+  g.lineWidth = 20;
+  g.beginPath(); g.moveTo(94, 176); g.quadraticCurveTo(146, 154, 206, 148); g.stroke();
+  g.beginPath(); g.moveTo(418, 176); g.quadraticCurveTo(366, 154, 306, 148); g.stroke();
+  /* 眉尾收尖 */
+  g.fillStyle = '#1a1a21';
+  g.beginPath(); g.moveTo(198, 126); g.quadraticCurveTo(216, 138, 206, 154); g.fill();
+  g.beginPath(); g.moveTo(314, 126); g.quadraticCurveTo(296, 138, 306, 154); g.fill();
+
+  /* 眼睛 */
+  function eye(cx){
+    /* 眼白 */
+    g.beginPath(); g.ellipse(cx, 254, 71, 84, 0, 0, Math.PI*2);
+    g.fillStyle = '#fffdfa'; g.fill();
+    /* 虹膜（棕色渐变） */
+    var rg = g.createRadialGradient(cx, 226, 8, cx, 262, 70);
+    rg.addColorStop(0, '#93633f');
+    rg.addColorStop(0.5, '#6d452f');
+    rg.addColorStop(1, '#43271a');
+    g.beginPath(); g.ellipse(cx, 258, 52, 64, 0, 0, Math.PI*2);
+    g.fillStyle = rg; g.fill();
+    /* 瞳孔 */
+    g.beginPath(); g.ellipse(cx, 262, 27, 33, 0, 0, Math.PI*2);
+    g.fillStyle = '#20130f'; g.fill();
+    /* 双高光 */
+    g.beginPath(); g.ellipse(cx - 23, 220, 18, 21, -0.32, 0, Math.PI*2);
+    g.fillStyle = '#ffffff'; g.fill();
+    g.beginPath(); g.ellipse(cx + 24, 286, 10, 12, -0.32, 0, Math.PI*2);
+    g.fillStyle = 'rgba(255,255,255,0.92)'; g.fill();
+    /* 上眼睑粗线（外眼角略上挑） */
+    g.strokeStyle = '#15141b'; g.lineWidth = 17;
+    g.beginPath(); g.ellipse(cx, 256, 73, 86, 0, Math.PI*1.03, Math.PI*1.99); g.stroke();
+    /* 下眼线 */
+    g.strokeStyle = 'rgba(74,50,44,0.5)'; g.lineWidth = 6;
+    g.beginPath(); g.ellipse(cx, 260, 72, 84, 0, Math.PI*0.09, Math.PI*0.40); g.stroke();
+  }
+  eye(140); eye(372);
+
+  /* 鼻子：只有一个很浅的小高光 + 鼻头阴影 */
+  g.fillStyle = 'rgba(240,186,170,0.85)';
+  g.beginPath(); g.ellipse(256, 334, 11, 7, 0, 0, Math.PI*2); g.fill();
+  g.fillStyle = 'rgba(214,150,132,0.35)';
+  g.beginPath(); g.ellipse(256, 348, 13, 4, 0, 0, Math.PI*2); g.fill();
+
+  /* 嘴：小小的微笑 */
+  g.strokeStyle = '#b45f58'; g.lineWidth = 8; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(232, 402); g.quadraticCurveTo(256, 421, 280, 402); g.stroke();
+  g.fillStyle = 'rgba(226,158,148,0.45)';
+  g.beginPath(); g.ellipse(256, 412, 20, 6, 0, 0, Math.PI*2); g.fill();
+
+  var t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
+  FACE_TEX = t;
+  return t;
+}
+
+/* 发丝贴图：给发壳一张带发束与高光的贴图，避免"黑帽子"的塑料感 */
+var HAIR_TEX = {};
+function hairTexture(hex){
+  if (HAIR_TEX[hex]) return HAIR_TEX[hex];
+  var W = 512, H = 256;
+  var c = document.createElement('canvas'); c.width = W; c.height = H;
+  var g = c.getContext('2d');
+  var base = new THREE.Color(hex).convertSRGBToLinear();
+  var css = '#' + base.getHexString();
+  /* 注意：three 的 color 已转线性，这里直接用原始 hex 更直观 */
+  g.fillStyle = hex; g.fillRect(0, 0, W, H);
+  /* 顶部高光带 */
+  var lg = g.createLinearGradient(0, 0, 0, 96);
+  lg.addColorStop(0, 'rgba(255,255,255,0.34)');
+  lg.addColorStop(0.45, 'rgba(255,255,255,0.12)');
+  lg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = lg; g.fillRect(0, 0, W, 96);
+  /* 发束条纹（纵向略弯） */
+  for (var i = 0; i < 26; i++){
+    var x0 = i * 20 + (i % 3) * 6;
+    g.strokeStyle = i % 2 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.35)';
+    g.lineWidth = 9 + (i % 3) * 5;
+    g.beginPath();
+    g.moveTo(x0, 6);
+    g.bezierCurveTo(x0 + 16, 70, x0 - 12, 150, x0 + 8, H - 4);
+    g.stroke();
+  }
+  /* 底部略暗，与脸部衔接 */
+  var lg2 = g.createLinearGradient(0, H - 80, 0, H);
+  lg2.addColorStop(0, 'rgba(0,0,0,0)');
+  lg2.addColorStop(1, 'rgba(0,0,0,0.55)');
+  g.fillStyle = lg2; g.fillRect(0, H - 80, W, 80);
+  var t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
+  HAIR_TEX[hex] = t;
+  return t;
+}
+
+/* 蓬松发块：球壳顶点做正弦起伏，表面呈现一缕缕发束，而不是光滑头盔 */
+function hairShellGeo(thetaLen, segW, segH){
+  var geo = new THREE.SphereGeometry(1, segW || 56, segH || 40, 0, Math.PI*2, 0, thetaLen);
+  var pos = geo.attributes.position;
+  for (var i = 0; i < pos.count; i++){
+    var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    var th = Math.acos(Math.max(-1, Math.min(1, y)));
+    var ph = Math.atan2(z, x);
+    var bump = 0.045 * Math.sin(ph*8 + 0.5) * Math.pow(Math.sin(th), 0.55)
+             + 0.038 * Math.sin(ph*15 + 1.4) * Math.pow(Math.sin(th), 0.4)
+             + 0.030 * Math.sin(th*7.2 + 0.8) * 0.55
+             + 0.022 * Math.sin(ph*3 - 0.9);
+    var k = 1 + bump;
+    pos.setXYZ(i, x*k, y*k, z*k);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/* 发丝：拉长的球体，两端自然收尖 */
+function hairLock(parent, m, x, y, z, len, thick, rz, rx){
+  var mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), m);
+  mesh.scale.set(thick, len, thick * 1.08);
+  mesh.position.set(x, y, z);
+  mesh.rotation.z = rz || 0;
+  mesh.rotation.x = rx || 0;
+  parent.add(mesh);
+  return mesh;
+}
+
+/* 一绺头发：锥体，根部粗、尖端细，方向由 rz/rx 控制（rz=π 表示尖朝下） */
+function strand(parent, m, x, y, z, len, rad, rz, rx, flat){
+  var mesh = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 12, 2), m);
+  mesh.scale.set(rad, len, rad * (flat || 1.15));
+  mesh.position.set(x, y, z);
+  mesh.rotation.z = rz || 0;
+  mesh.rotation.x = rx || 0;
+  parent.add(mesh);
+  return mesh;
+}
+
+/* 一绺头发：锥体，从根点指向尖点，方向绝对可控 */
+var CONE_GEO = null;
+function strand2(parent, m, a, b, rad, flat){
+  if (!CONE_GEO) CONE_GEO = new THREE.ConeGeometry(1, 1, 14, 3);
+  var va = new THREE.Vector3(a[0], a[1], a[2]);
+  var vb = new THREE.Vector3(b[0], b[1], b[2]);
+  var dir = vb.clone().sub(va);
+  var len = dir.length();
+  var mesh = new THREE.Mesh(CONE_GEO, m);
+  mesh.scale.set(rad, len, rad * (flat || 0.72));
+  mesh.position.copy(va).add(vb).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  parent.add(mesh);
+  return mesh;
+}
+
+/* 衣服贴图：圆柱 UV，u=0.5 落在正前方 */
+var CLOTH_CACHE = {};
+function clothTexture(kind, main, opt){
+  opt = opt || {};
+  var key = kind + '|' + main + '|' + (opt.accent || '');
+  if (CLOTH_CACHE[key]) return CLOTH_CACHE[key];
+  var W = 1024, H = 512;
+  var c = document.createElement('canvas'); c.width = W; c.height = H;
+  var g = c.getContext('2d');
+  g.fillStyle = main; g.fillRect(0, 0, W, H);
+
+  /* 轻微纵向明暗，让圆柱不那么"塑料" */
+  var lg = g.createLinearGradient(0, 0, W, 0);
+  lg.addColorStop(0, 'rgba(0,0,0,0.18)');
+  lg.addColorStop(0.28, 'rgba(255,255,255,0.06)');
+  lg.addColorStop(0.5, 'rgba(255,255,255,0.10)');
+  lg.addColorStop(0.72, 'rgba(255,255,255,0.05)');
+  lg.addColorStop(1, 'rgba(0,0,0,0.20)');
+  g.fillStyle = lg; g.fillRect(0, 0, W, H);
+
+  var CX = W / 2;
+  var dark = opt.dark || 'rgba(0,0,0,0.35)';
+
+  if (kind === 'jacket'){
+    /* 皮夹克：大翻领 + 银拉链 + 下摆 */
+    g.fillStyle = 'rgba(255,255,255,0.10)';
+    g.beginPath(); g.moveTo(CX-150, 0); g.lineTo(CX-70, 150); g.lineTo(CX-20, 30); g.lineTo(CX-20, 0); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(CX+150, 0); g.lineTo(CX+70, 150); g.lineTo(CX+20, 30); g.lineTo(CX+20, 0); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 6;
+    g.beginPath(); g.moveTo(CX-70, 150); g.lineTo(CX-20, 30); g.stroke();
+    g.beginPath(); g.moveTo(CX+70, 150); g.lineTo(CX+20, 30); g.stroke();
+    /* 领口内搭 */
+    g.fillStyle = '#131315';
+    g.beginPath(); g.moveTo(CX-34, 0); g.lineTo(CX, 130); g.lineTo(CX+34, 0); g.closePath(); g.fill();
+    /* 拉链 */
+    g.fillStyle = 'rgba(198,206,214,0.95)'; g.fillRect(CX-5, 20, 10, 400);
+    g.fillStyle = 'rgba(150,160,172,0.9)'; g.fillRect(CX-16, 118, 32, 26);
+    /* 下摆缝线 */
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, 430, W, 18);
+  } else if (kind === 'shirt'){
+    /* 衬衫：小翻领 + 门襟 + 纽扣 */
+    g.fillStyle = 'rgba(255,255,255,0.16)';
+    g.beginPath(); g.moveTo(CX-120, 0); g.lineTo(CX-40, 118); g.lineTo(CX-6, 0); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(CX+120, 0); g.lineTo(CX+40, 118); g.lineTo(CX+6, 0); g.closePath(); g.fill();
+    g.strokeStyle = dark; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(CX-40, 118); g.lineTo(CX-6, 0); g.stroke();
+    g.beginPath(); g.moveTo(CX+40, 118); g.lineTo(CX+6, 0); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(CX-4, 90, 8, 380);
+    for (var b = 0; b < 4; b++){
+      g.beginPath(); g.arc(CX + 16, 170 + b * 78, 9, 0, Math.PI*2);
+      g.fillStyle = opt.btn || 'rgba(60,60,66,0.7)'; g.fill();
+    }
+    if (opt.chain){
+      /* 银色项链 */
+      g.strokeStyle = '#d4dae2'; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(CX-64, 44); g.quadraticCurveTo(CX, 132, CX+64, 44); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(CX-58, 48); g.quadraticCurveTo(CX, 126, CX+58, 48); g.stroke();
+    }
+    if (opt.suspenders){
+      g.fillStyle = opt.suspenders;
+      g.fillRect(CX-150, 0, 40, 512);
+      g.fillRect(CX+110, 0, 40, 512);
+      g.fillStyle = '#cfd4dc';
+      g.fillRect(CX-146, 190, 32, 26); g.fillRect(CX+114, 190, 32, 26);
+    }
+  } else if (kind === 'uniform'){
+    /* 机长制服：肩章 + 黑领带 + 口袋 */
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.moveTo(CX-118, 0); g.lineTo(CX-40, 120); g.lineTo(CX-6, 0); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(CX+118, 0); g.lineTo(CX+40, 120); g.lineTo(CX+6, 0); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.10)'; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(CX-40, 120); g.lineTo(CX-6, 0); g.stroke();
+    g.beginPath(); g.moveTo(CX+40, 120); g.lineTo(CX+6, 0); g.stroke();
+    /* 领带 */
+    g.fillStyle = opt.accent || '#17171b';
+    g.beginPath(); g.moveTo(CX-22, 40); g.lineTo(CX+22, 40); g.lineTo(CX+16, 96); g.lineTo(CX-16, 96); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(CX-18, 96); g.lineTo(CX+18, 96); g.lineTo(CX+26, 300); g.lineTo(CX-26, 300); g.closePath(); g.fill();
+    /* 口袋 */
+    g.strokeStyle = 'rgba(0,0,0,0.16)'; g.lineWidth = 4;
+    g.strokeRect(CX-190, 190, 110, 8); g.strokeRect(CX+80, 190, 110, 8);
+  } else if (kind === 'suit'){
+    /* 西装：翻领 + 衬衫 V + 领带 */
+    g.fillStyle = opt.shirt || '#f7f6f4';
+    g.beginPath(); g.moveTo(CX-52, 0); g.lineTo(CX, 150); g.lineTo(CX+52, 0); g.closePath(); g.fill();
+    g.fillStyle = opt.accent || '#131316';
+    g.beginPath(); g.moveTo(CX-16, 30); g.lineTo(CX+16, 30); g.lineTo(CX+20, 130); g.lineTo(CX-20, 130); g.closePath(); g.fill();
+    /* 翻领 */
+    g.fillStyle = 'rgba(255,255,255,0.14)';
+    g.beginPath(); g.moveTo(CX-56, 0); g.lineTo(CX-150, 170); g.lineTo(CX-70, 190); g.lineTo(CX-20, 40); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(CX+56, 0); g.lineTo(CX+150, 170); g.lineTo(CX+70, 190); g.lineTo(CX+20, 40); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.30)'; g.fillRect(CX-4, 200, 8, 300);
+    if (opt.sparkle){
+      for (var s = 0; s < 420; s++){
+        var sx = Math.random() * W, sy = Math.random() * H;
+        g.fillStyle = 'rgba(255,255,255,' + (0.25 + Math.random() * 0.6) + ')';
+        var rr = 1 + Math.random() * 2.4;
+        g.beginPath(); g.arc(sx, sy, rr, 0, Math.PI*2); g.fill();
+      }
+    }
+  } else if (kind === 'vest'){
+    /* 战术背心：深色背心块 + 口袋 + 织带 */
+    g.fillStyle = opt.accent || '#101012';
+    g.fillRect(CX - 250, 150, 500, 300);
+    g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 4;
+    g.strokeRect(CX - 250, 150, 500, 300);
+    g.fillStyle = 'rgba(255,255,255,0.07)';
+    g.fillRect(CX - 200, 210, 150, 120);
+    g.fillRect(CX + 50, 210, 150, 120);
+    g.fillRect(CX - 200, 350, 130, 80);
+    g.fillRect(CX + 70, 350, 130, 80);
+    g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 3;
+    g.strokeRect(CX - 200, 210, 150, 120);
+    g.strokeRect(CX + 50, 210, 150, 120);
+  }
+
+  var t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
+  t.anisotropy = 4;
+  CLOTH_CACHE[key] = t;
+  return t;
+}
+
+/* 迷彩贴图（战术少校的裤子） */
+var CAMO_TEX = null;
+function camoTex(){
+  if (CAMO_TEX) return CAMO_TEX;
+  var c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  var g = c.getContext('2d');
+  g.fillStyle = '#5c5744'; g.fillRect(0, 0, 256, 256);
+  var cols = ['#6f6a52', '#43412f', '#7d7760', '#332f24'];
+  for (var i = 0; i < 60; i++){
+    g.fillStyle = cols[i % cols.length];
+    g.beginPath();
+    var x = Math.random() * 256, y = Math.random() * 256;
+    g.ellipse(x, y, 10 + Math.random() * 26, 6 + Math.random() * 16, Math.random() * 3, 0, Math.PI*2);
+    g.fill();
+  }
+  var t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  CAMO_TEX = t;
+  return t;
+}
+
+function buildCharacter(cfg){
+  var root = new THREE.Group();
+  var skin = '#f8d6c3';
+  var o = cfg.outfit || {};
+  var M = {
+    skin: new THREE.MeshStandardMaterial({color:new THREE.Color(skin).convertSRGBToLinear(), roughness:0.86, metalness:0.0}),
+    hair: new THREE.MeshStandardMaterial({color:new THREE.Color(liftC(cfg.hair || '#1b1b22')).convertSRGBToLinear(), roughness:0.40, metalness:0.06}),
+    cloth: new THREE.MeshStandardMaterial({map:clothTexture(o.type || 'shirt', o.main || '#f2f2f4', o), roughness:0.55, metalness:0.10}),
+    clothPlain: new THREE.MeshStandardMaterial({color:new THREE.Color(o.main || '#f2f2f4').convertSRGBToLinear(), roughness:0.55, metalness:0.10}),
+    accent: new THREE.MeshStandardMaterial({color:new THREE.Color(o.accent || '#1a1a1e').convertSRGBToLinear(), roughness:0.5, metalness:0.2}),
+    pants: new THREE.MeshStandardMaterial({color:new THREE.Color(o.pants || '#191919').convertSRGBToLinear(), roughness:0.72, metalness:0.05}),
+    pantsTex: o.camo ? new THREE.MeshStandardMaterial({map:camoTex(), roughness:0.85}) : null,
+    shoe: new THREE.MeshStandardMaterial({color:new THREE.Color(o.shoes || '#141416').convertSRGBToLinear(), roughness:0.28, metalness:0.35}),
+    sole: new THREE.MeshStandardMaterial({color:new THREE.Color('#0d0d10').convertSRGBToLinear(), roughness:0.55}),
+    metal: new THREE.MeshStandardMaterial({color:new THREE.Color('#b9c1cb').convertSRGBToLinear(), roughness:0.25, metalness:0.9}),
+    flower: new THREE.MeshStandardMaterial({color:new THREE.Color('#b3a2e6').convertSRGBToLinear(), roughness:0.55})
+  };
+  M.skin.__cs = 1; M.hair.__cs = 1; M.cloth.__cs = 1; M.clothPlain.__cs = 1;
+  M.accent.__cs = 1; M.pants.__cs = 1; M.shoe.__cs = 1; M.sole.__cs = 1;
+  M.metal.__cs = 1; M.flower.__cs = 1;
+  if (M.pantsTex) M.pantsTex.__cs = 1;
+
+  var parts = {};
+  root.userData.M = M;
+  root.userData.parts = parts;
+
+  /* ---------------- 鞋 ---------------- */
+  function makeShoe(parent, x, z){
+    var g = new THREE.Group();
+    /* 厚底 */
+    var sole = new THREE.Mesh(boxRounded(0.170, 0.042, 0.300, 0.013), M.sole);
+    sole.position.set(0, 0.018, 0.028); g.add(sole);
+    /* 鞋身：圆头 */
+    var body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), M.shoe);
+    body.scale.set(0.088, 0.063, 0.158);
+    body.position.set(0, 0.058, 0.030);
+    g.add(body);
+    var toe = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.shoe);
+    toe.scale.set(0.080, 0.055, 0.090);
+    toe.position.set(0, 0.052, 0.095);
+    g.add(toe);
+    /* 鞋口 */
+    var cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.088, 0.064, 14), M.shoe);
+    cuff.position.set(0, 0.098, -0.045); g.add(cuff);
+    g.position.set(x, 0, z || 0);
+    parent.add(g);
+    return g;
+  }
+
+  /* ---------------- 腿 & 裤 ---------------- */
+  function leg(sx){
+    var g = new THREE.Group();
+    g.position.set(sx, 0.60, 0);
+    var pm = M.pantsTex || M.pants;
+    var thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.108, 0.30, 16), pm);
+    thigh.position.y = -0.15; g.add(thigh);
+    var calf = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.114, 0.20, 16), pm);
+    calf.position.y = -0.38; g.add(calf);
+    /* 裤脚堆叠 */
+    var hem = new THREE.Mesh(new THREE.CylinderGeometry(0.114, 0.120, 0.06, 16), pm);
+    hem.position.y = -0.50; g.add(hem);
+    var shoe = makeShoe(g, 0, 0.02);
+    shoe.position.y = -0.60;
+    root.add(g);
+    return g;
+  }
+  parts.legL = leg(-0.106);
+  parts.legR = leg(0.106);
+
+  /* ---------------- 躯干 ---------------- */
+  var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.176, 0.196, 0.36, 28, 1, false), M.cloth);
+  torso.scale.z = 0.84;
+  torso.position.y = 0.76;
+  torso.rotation.y = Math.PI;          // 让贴图 u=0.5 落在正前方
+  torso.castShadow = true;
+  root.add(torso);
+  parts.torso = torso;
+  /* 肩膀圆角 */
+  for (var sIdx = 0; sIdx < 2; sIdx++){
+    var sh = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.clothPlain);
+    sh.scale.set(0.094, 0.078, 0.082);
+    sh.position.set(sIdx ? 0.156 : -0.156, 0.902, 0);
+    root.add(sh);
+  }
+  /* 腰带 */
+  var belt = new THREE.Mesh(new THREE.CylinderGeometry(0.196, 0.198, 0.048, 26), M.sole);
+  belt.scale.z = 0.84; belt.position.y = 0.594; root.add(belt);
+  var buckle = new THREE.Mesh(boxG(0.062, 0.046, 0.020), M.metal);
+  buckle.position.set(0, 0.594, 0.170); root.add(buckle);
+
+  /* 立领 / 翻领底座 */
+  var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.108, 0.055, 20), M.clothPlain);
+  collar.position.y = 0.948; collar.scale.z = 0.9; root.add(collar);
+
+  /* 8 号：肩上的紫花束 */
+  if (o.flower){
+    for (var fi = 0; fi < 9; fi++){
+      var fp = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), M.flower);
+      var t2 = fi / 8;
+      fp.scale.set(0.030 + Math.random()*0.012, 0.026 + Math.random()*0.010, 0.030);
+      fp.position.set(-0.150 + t2 * 0.055 + (Math.random()-0.5)*0.02,
+                     0.935 - t2 * 0.22,
+                     0.075 + Math.random()*0.03);
+      root.add(fp);
+    }
+  }
+
+  /* ---------------- 手臂 ---------------- */
+  function arm(sx){
+    var g = new THREE.Group();
+    g.position.set(sx, 0.895, 0);
+    var sleeveLong = (o.sleeve !== 'short');
+    /* 上臂 / 袖子 */
+    var up = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.068, 0.20, 14), sleeveLong ? M.clothPlain : M.clothPlain);
+    up.position.y = -0.11; g.add(up);
+    var cap2 = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), M.clothPlain);
+    cap2.scale.set(0.076, 0.070, 0.072); cap2.position.y = -0.012; g.add(cap2);
+    if (sleeveLong){
+      /* 前臂被袖子包住 */
+      var lo = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.058, 0.17, 12), M.clothPlain);
+      lo.position.y = -0.29; g.add(lo);
+      var cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.058, 0.032, 14), M.accent);
+      cuff.position.y = -0.365; g.add(cuff);
+    } else {
+      /* 短袖：露出小臂 */
+      var cuffS = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.072, 0.036, 14), M.clothPlain);
+      cuffS.position.y = -0.212; g.add(cuffS);
+      var fore = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.16, 12), M.skin);
+      fore.position.y = -0.305; g.add(fore);
+    }
+    /* 手 */
+    var hand = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), M.skin);
+    hand.scale.set(0.066, 0.072, 0.062);
+    hand.position.y = -0.398;
+    g.add(hand);
+    /* 4 号：左手腕银链 */
+    if (o.wristChain && sx < 0){
+      var wc = new THREE.Mesh(new THREE.TorusGeometry(0.060, 0.008, 6, 16), M.metal);
+      wc.rotation.x = Math.PI/2; wc.position.y = -0.352; g.add(wc);
+    }
+    root.add(g);
+    return g;
+  }
+  parts.armL = arm(-0.192);
+  parts.armR = arm(0.192);
+
+  /* ---------------- 脖子 ---------------- */
+  var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.080, 0.10, 16), M.skin);
+  neck.position.y = 0.995; root.add(neck);
+
+  /* ---------------- 头 ---------------- */
+  var head = new THREE.Group();
+  head.position.set(0, 1.28, 0);
+  root.add(head);
+  parts.head = head;
+
+  var skullGeo = new THREE.SphereGeometry(1, 32, 24);
+  var pos = skullGeo.attributes.position;
+  for (var vi = 0; vi < pos.count; vi++){
+    var vx = pos.getX(vi), vy = pos.getY(vi);
+    var k = vy < 0 ? (1 - 0.26 * Math.pow(-vy, 1.8)) : 1;   // 下巴收窄
+    pos.setX(vi, vx * k);
+    pos.setZ(vi, pos.getZ(vi) * k);
+  }
+  skullGeo.computeVertexNormals();
+  var skull = new THREE.Mesh(skullGeo, M.skin);
+  skull.scale.set(HEAD_R.x, HEAD_R.y, HEAD_R.z);
+  skull.castShadow = true;
+  head.add(skull);
+
+  /* 脸（球面贴图片，rgb 与头皮同色，边界不可见） */
+  var face = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 34, 24, Math.PI/2 - 1.02, 2.04, Math.PI*0.27, Math.PI*0.56),
+    new THREE.MeshStandardMaterial({map:faceTexture(), roughness:0.84, metalness:0.0}));
+  face.material.__cs = 1;
+  face.scale.set(HEAD_R.x * 1.004, HEAD_R.y * 1.006, HEAD_R.z * 1.004);
+  head.add(face);
+
+  /* 耳朵 */
+  for (var e = 0; e < 2; e++){
+    var ear = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.skin);
+    ear.scale.set(0.038, 0.070, 0.052);
+    ear.position.set(e ? 0.286 : -0.286, -0.028, -0.004);
+    ear.rotation.z = e ? 0.14 : -0.14;
+    head.add(ear);
+  }
+
+  /* ---------------- 头发 ---------------- */
+  var HM = M.hair;
+  var style = cfg.hairStyle || 'parted';
+
+  /* 顶部发壳（带发束贴图） */
+  var HM2 = new THREE.MeshStandardMaterial({
+    map: hairTexture(cfg.hair || '#1c1c22'),
+    color: new THREE.Color('#ffffff'),
+    roughness: 0.36, metalness: 0.02
+  });
+  HM2.__cs = 1;
+  var cap = new THREE.Mesh(hairShellGeo(Math.PI*0.412, 60, 36), HM2);
+  cap.scale.set(HEAD_R.x + 0.024, HEAD_R.y + 0.028, HEAD_R.z + 0.024);
+  cap.position.y = 0.004;
+  head.add(cap);
+
+  /* 后脑壳（包住整个后半球，半径大于头球，不会穿出来） */
+  var back = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 26, Math.PI*0.5 + 0.62, Math.PI*2 - 1.24, 0, Math.PI*0.62), HM2);
+  back.scale.set(HEAD_R.x + 0.026, HEAD_R.y + 0.030, HEAD_R.z + 0.026);
+  back.position.set(0, 0.004, 0.010);
+  head.add(back);
+
+  /* 发束：侧分（缝在右侧），大片长绺斜扫向左下，末端收尖；顶部向后上方蓬起 */
+  /* 把发绺端点夹到头球外皮附近，避免长出"角" */
+  var HR = [0.302, 0.344, 0.314];
+  function clampTo(v, rm){
+    var q = (v[0]/HR[0])*(v[0]/HR[0]) + (v[1]/HR[1])*(v[1]/HR[1]) + (v[2]/HR[2])*(v[2]/HR[2]);
+    if (q > rm*rm){ var k = rm/Math.sqrt(q); return [v[0]*k, v[1]*k, v[2]*k]; }
+    return v;
+  }
+  function lock(a, b, rad, flat){ strand2(head, HM2, clampTo(a, 1.02), clampTo(b, 1.14), rad, flat); }
+
+  /* 主刘海：5 条平行斜绺，从右侧发缝扫向左下，尖端停在眉毛上方 */
+  lock([ 0.140, 0.318, 0.140], [-0.298, 0.272, 0.202], 0.100, 0.42);
+  lock([ 0.118, 0.312, 0.168], [-0.226, 0.236, 0.236], 0.094, 0.42);
+  lock([ 0.094, 0.300, 0.194], [-0.150, 0.222, 0.258], 0.090, 0.42);
+  lock([ 0.072, 0.288, 0.212], [-0.066, 0.230, 0.270], 0.086, 0.42);
+  lock([ 0.056, 0.276, 0.222], [ 0.032, 0.246, 0.268], 0.082, 0.42);
+  /* 左额角补一绺，避免露洞 */
+  lock([-0.198, 0.280, 0.174], [-0.282, 0.238, 0.192], 0.088, 0.42);
+  /* 右侧的短绺（发缝右边自然散开） */
+  lock([ 0.170, 0.302, 0.120], [ 0.268, 0.292, 0.170], 0.086, 0.42);
+  lock([ 0.208, 0.280, 0.086], [ 0.288, 0.250, 0.128], 0.078, 0.42);
+  lock([ 0.266, 0.234, 0.048], [ 0.292, 0.200, 0.080], 0.068, 0.45);
+
+  /* 头顶：发束朝后，正面看到的是圆润的蓬起轮廓 */
+  lock([ 0.020, 0.320, 0.100], [-0.120, 0.348, -0.070], 0.118, 0.58);
+  lock([ 0.100, 0.314, 0.040], [ 0.014, 0.356, -0.130], 0.124, 0.58);
+  lock([-0.100, 0.298, 0.070], [-0.190, 0.344, -0.080], 0.116, 0.58);
+  lock([-0.070, 0.152, 0.176], [-0.150, 0.320, -0.190], 0.110, 0.58);
+  lock([ 0.090, 0.150, 0.174], [ 0.150, 0.318, -0.188], 0.108, 0.58);
+
+  /* 两侧鬓角：贴着耳前垂下 */
+  lock([-0.278, 0.196, 0.030], [-0.272, -0.070, 0.080], 0.076, 0.42);
+  lock([ 0.282, 0.194, 0.026], [ 0.276, -0.068, 0.076], 0.074, 0.42);
+
+  /* 后脑：向下收顺的几绺 */
+  lock([-0.160, 0.246, -0.184], [-0.196, -0.050, -0.254], 0.118, 0.55);
+  lock([ 0.162, 0.246, -0.184], [ 0.198, -0.050, -0.254], 0.116, 0.55);
+  lock([ 0.000, 0.292, -0.220], [ 0.014, -0.030, -0.292], 0.126, 0.55);
+
+  return root;
+}
+
+/* 圆角盒（鞋底用） */
+function boxRounded(w, h, d, r){
+  var g = new THREE.BoxGeometry(w, h, d, 2, 2, 2);
+  var pos = g.attributes.position;
+  var hw = w/2 - r, hh = h/2 - r, hd = d/2 - r;
+  for (var i = 0; i < pos.count; i++){
+    var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    var dx = Math.max(-hw, Math.min(hw, x));
+    var dy = Math.max(-hh, Math.min(hh, y));
+    var dz = Math.max(-hd, Math.min(hd, z));
+    var nx = x - dx, ny = y - dy, nz = z - dz;
+    var len = Math.sqrt(nx*nx + ny*ny + nz*nz) || 1;
+    pos.setXYZ(i, dx + nx/len*r, dy + ny/len*r, dz + nz/len*r);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+function shadeHex(hex, k){
+  var h = hex.replace('#','');
+  var r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+  function f(v){ return Math.max(0,Math.min(255,Math.round(v*k))); }
+  function x(v){ var s=f(v).toString(16); return s.length<2?('0'+s):s; }
+  return '#'+x(r)+x(g)+x(b);
+}
+
+/* 列车员 */
+function buildGuard(){
+  var root = new THREE.Group();
+  var skin = tm(0xf7d0ac), navy = tm(0x2f5382), darkN = tm(0x233f63),
+      gold = tm(0xe8c765), capM = tm(0x1f3350), boot = tm(0x141821);
+  add(boxG(0.36,0.16,0.26), darkN, 0,0.47,0, root);
+  add(cylG(0.225,0.195,0.55,18), navy, 0,0.79,0, root).scale.z = 0.88;
+  add(boxG(0.30,0.095,0.06), gold, 0,0.72,0.175, root);
+  add(boxG(0.30,0.095,0.06), gold, 0,0.60,0.175, root);
+  add(cylG(0.078,0.068,0.44,10), navy, -0.245,0.78,0, root);
+  add(cylG(0.078,0.068,0.44,10), navy,  0.245,0.78,0, root);
+  add(boxG(0.15,0.09,0.26), boot, -0.10,0.06,0.03, root);
+  add(boxG(0.15,0.09,0.26), boot,  0.10,0.06,0.03, root);
+  add(cylG(0.07,0.08,0.09,10), skin, 0,1.08,0, root);
+  var head = new THREE.Mesh(new THREE.SphereGeometry(1,18,14), skin);
+  head.scale.set(0.245,0.25,0.24); head.position.set(0,1.32,0);
+  head.castShadow = true; root.add(head);
+  add(sphG(0.042,12), bm('#17161d'), -0.082,1.335,0.225, root).scale.set(1,1.2,0.5);
+  add(sphG(0.042,12), bm('#17161d'),  0.082,1.335,0.225, root).scale.set(1,1.2,0.5);
+  add(boxG(0.07,0.014,0.02), tm(0x2a2028), -0.085,1.40,0.225, root, 0.16);
+  add(boxG(0.07,0.014,0.02), tm(0x2a2028),  0.085,1.40,0.225, root, -0.16);
+  var sm = new THREE.TorusGeometry(0.038,0.009,6,10,Math.PI*0.75);
+  add(sm, bm('#a34a4e'), 0,1.255,0.232, root, -Math.PI*0.88);
+  // 帽
+  add(cylG(0.255,0.255,0.13,20), capM, 0,1.45,0, root);
+  add(cylG(0.258,0.258,0.02,20), tm(0x0f1a2c), 0,1.385,0, root);
+  add(boxG(0.29,0.035,0.15), capM, 0,1.425,0.19, root);
+  add(sphG(0.032,10), gold, 0,1.475,0.20, root);
+  root.userData.parts = {};
+  return root;
+}
+
+/* ================== 场景 ================== */
+function initScenes(){
+  /* ---- 游戏场景 ---- */
+  sceneG = new THREE.Scene();
+  sceneG.fog = new THREE.Fog(0x2b2338, 28, 108);
+
+  camG = new THREE.PerspectiveCamera(58, W/H, 0.1, 300);
+  camG.position.set(0, CAM_Y, CAM_Z);
+
+  var hemi = new THREE.HemisphereLight(0xffd8b4, 0x2c2432, 0.55);
+  sceneG.add(hemi);
+  sceneG.add(new THREE.AmbientLight(0x6a5a70, 0.50));
+
+  keyLight = new THREE.DirectionalLight(0xffd7ab, 1.30);
+  keyLight.position.set(-5, 10, -7);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.width = 1024; keyLight.shadow.mapSize.height = 1024;
+  var sc = keyLight.shadow.camera;
+  sc.left=-9; sc.right=9; sc.top=11; sc.bottom=-9; sc.near=1; sc.far=44;
+  keyLight.shadow.bias = -0.0016;
+  sceneG.add(keyLight); sceneG.add(keyLight.target);
+
+  fillLight = new THREE.PointLight(0x9fd6ff, 0.90, 34, 2);
+  fillLight.position.set(0, 4.4, -4.2);
+  sceneG.add(fillLight);
+
+  buildStatic();
+
+  playerRoot = buildCharacter(CHARS[G.ci]);
+  sceneG.add(playerRoot);
+  player = playerRoot.userData.parts;
+
+  guardRoot = buildGuard();
+  guardRoot.visible = false;
+  sceneG.add(guardRoot);
+
+  /* ---- 预览场景 ---- */
+  sceneP = new THREE.Scene();
+  camP = new THREE.PerspectiveCamera(42, W/H, 0.1, 60);
+  camP.position.set(0, 1.28, 3.05);
+  camP.lookAt(0, 1.02, 0);
+
+  sceneP.add(new THREE.HemisphereLight(0xbcd2ff, 0x2a2436, 0.22));
+  var kp = new THREE.DirectionalLight(0xfff4e2, 1.18); kp.position.set(-2.2, 3.6, 3.0); sceneP.add(kp);
+  var rp = new THREE.DirectionalLight(0xa8d8ff, 0.40);  rp.position.set(2.8, 2.4, -2.2); sceneP.add(rp);
+  var fp = new THREE.PointLight(0xd6ecff, 0.06, 14, 2);  fp.position.set(0, 2.2, 3.0);  sceneP.add(fp);
+  var top = new THREE.DirectionalLight(0xffffff, 0.10); top.position.set(0, 5, 0.5); sceneP.add(top);
+
+  // 展台
+  var disc = new THREE.Mesh(cylG(0.63,0.70,0.09,36), mat(0x1a2233,{rough:0.5, metal:0.4}));
+  disc.position.y = -0.05; disc.receiveShadow = true; sceneP.add(disc);
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(0.71,0.022,8,44), mat(0x57e8c2,{rough:0.3,metal:0.6,emissive:0x1f9c7c,ei:0.9}));
+  ring.rotation.x = Math.PI/2; ring.position.y = 0.01; sceneP.add(ring);
+  var glow = new THREE.Mesh(new THREE.CircleGeometry(1.05,32),
+    new THREE.MeshBasicMaterial({color:0x2a5fa8, transparent:true, opacity:0.16}));
+  glow.rotation.x = -Math.PI/2; glow.position.y = -0.11; sceneP.add(glow);
+
+  for (var i=0;i<8;i++){
+    var m = buildCharacter(CHARS[i]);
+    m.visible = false;
+    sceneP.add(m);
+    previewRoots.push(m);
+  }
+  previewRoots[G.ci].visible = true;
+  previewRot[G.ci] = -0.35;
+}
+
+/* ---- 静态场景 ---- */
+var sleepers = [], pillars = [], lamps = [], cityBoxes = [];
+
+function makeWallTex(){
+  var c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  var g = c.getContext('2d');
+  g.fillStyle = '#2a2233'; g.fillRect(0,0,512,128);
+  var cols = ['#3b7d96','#a05340','#4d8a63','#6f57a8','#b8863c','#2e8a94'];
+  for (var i=0;i<10;i++){
+    var w = 46+((i*37)%70), h = 26+((i*23)%46);
+    g.globalAlpha = 0.62;
+    g.fillStyle = cols[i%cols.length];
+    g.fillRect(12+i*51, 14+((i*19)%46), w, h);
+    // 斜切一块，像涂鸦色块
+    g.globalAlpha = 0.9;
+    g.fillRect(12+i*51, 94+((i*7)%10), w*0.6, 8);
+  }
+  g.globalAlpha = 1;
+  g.fillStyle = '#f2c230'; g.fillRect(0,120,512,5);
+  g.fillStyle = '#181420'; g.fillRect(0,113,512,7);
+  var t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(14,1);
+  return t;
+}
+function buildStatic(){
+  var road = new THREE.Mesh(new THREE.PlaneGeometry(14, 260), mat(0x3c3446,{rough:0.95}));
+  road.rotation.x = -Math.PI/2; road.position.set(0,0,60); road.receiveShadow = true; sceneG.add(road);
+
+  var bed = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 260), mat(0x2b2434,{rough:0.95}));
+  bed.rotation.x = -Math.PI/2; bed.position.set(0,0.01,60); bed.receiveShadow = true; sceneG.add(bed);
+
+  // 钢轨
+  for (var li=0;li<3;li++){
+    for (var s=-1;s<=1;s+=2){
+      var rail = new THREE.Mesh(boxG(0.075,0.085,262), mat(0xc2cbd9,{rough:0.28, metal:0.8}));
+      rail.position.set(LANES[li]+s*0.72, 0.055, 60);
+      rail.castShadow = false; rail.receiveShadow = true;
+      sceneG.add(rail);
+    }
+  }
+  // 枕木
+  var slG = boxG(2.5,0.05,0.34), slM = mat(0x6b5348,{rough:0.9});
+  for (var i=0;i<70;i++){
+    var sl = new THREE.Mesh(slG, slM);
+    sl.position.set(0,0.03,-4); sl.receiveShadow = true;
+    sl.userData.off = i*1.5;
+    sceneG.add(sl); sleepers.push(sl);
+  }
+  // 两侧墙 + 柱
+  for (var w=-1;w<=1;w+=2){
+    var wall = new THREE.Mesh(new THREE.PlaneGeometry(260, 5.2),
+      new THREE.MeshStandardMaterial({map:makeWallTex(), roughness:0.92, metalness:0.02}));
+    wall.position.set(w*5.0, 2.6, 60); wall.rotation.y = w>0? -Math.PI/2 : Math.PI/2;
+    sceneG.add(wall);
+    var ledge = new THREE.Mesh(boxG(0.5,0.22,262), mat(0x7a5a4c,{rough:0.8}));
+    ledge.position.set(w*4.78, 0.11, 60); ledge.receiveShadow = true; sceneG.add(ledge);
+  }
+  var plG = boxG(0.26,4.6,0.26), plM = mat(0x6c6076,{rough:0.85});
+  for (var p=0;p<26;p++){
+    var pl = new THREE.Mesh(plG, plM);
+    pl.position.set(0,2.3,-4); pl.userData.off = p*9;
+    pl.castShadow = true;
+    sceneG.add(pl); pillars.push(pl);
+  }
+  // 顶灯
+  var lmG = new THREE.SphereGeometry(0.13,10,8), lmM = new THREE.MeshBasicMaterial({color:0xffe6b8});
+  for (var l=0;l<18;l++){
+    var lm = new THREE.Mesh(lmG, lmM);
+    lm.position.set(0,4.9,-4); lm.userData.off = l*13;
+    sceneG.add(lm); lamps.push(lm);
+  }
+  // 远景楼群
+  for (var c=0;c<26;c++){
+    var hh = 3.5 + Math.random()*6.5, ww = 3+Math.random()*4;
+    var bm = mat(0x3b3050,{rough:0.95});
+    var cb = new THREE.Mesh(boxG(ww,hh,ww), bm);
+    var side = c%2? 1:-1;
+    cb.position.set(side*(11+Math.random()*10), hh/2, 24+c*7);
+    sceneG.add(cb); cityBoxes.push(cb);
+  }
+  // 天幕
+  var skyTex = makeSkyTexture();
+  var sky = new THREE.Mesh(new THREE.PlaneGeometry(320, 120),
+    new THREE.MeshBasicMaterial({map:skyTex, transparent:true, depthWrite:false, fog:false}));
+  sky.position.set(0, 26, 120);
+  sceneG.add(sky);
+}
+
+function makeSkyTexture(){
+  var c = document.createElement('canvas'); c.width=8; c.height=256;
+  var g = c.getContext('2d');
+  var lg = g.createLinearGradient(0,0,0,256);
+  lg.addColorStop(0,'#0b1024'); lg.addColorStop(0.34,'#22284f');
+  lg.addColorStop(0.50,'#4b3663'); lg.addColorStop(0.62,'#8f4d55');
+  lg.addColorStop(0.70,'#d4794f'); lg.addColorStop(0.78,'#f3a86a');
+  lg.addColorStop(1,'#ffcf92');
+  g.fillStyle = lg; g.fillRect(0,0,8,256);
+  var t = new THREE.CanvasTexture(c);
+  return t;
+}
+
+/* ================== 关卡物件 ================== */
+var TRAIN_COLORS = ['#2f6fb0','#b8433f','#3d8a63','#6f57a8','#c07a34','#2e8a94'];
+var hazardTex = null, windowTex = null;
+function getHazardTex(){
+  if (hazardTex) return hazardTex;
+  var c = document.createElement('canvas'); c.width=128; c.height=32;
+  var g=c.getContext('2d');
+  g.fillStyle='#f2c230'; g.fillRect(0,0,128,32);
+  g.fillStyle='#1d1d24';
+  for (var i=-32;i<160;i+=32){ g.beginPath(); g.moveTo(i,0); g.lineTo(i+16,0); g.lineTo(i+16-32,32); g.lineTo(i-32,32); g.closePath(); g.fill(); }
+  hazardTex = new THREE.CanvasTexture(c);
+  hazardTex.wrapS = hazardTex.wrapT = THREE.RepeatWrapping;
+  return hazardTex;
+}
+function getWindowTex(){
+  if (windowTex) return windowTex;
+  var c = document.createElement('canvas'); c.width=256; c.height=64;
+  var g=c.getContext('2d');
+  g.fillStyle='#ffffff'; g.fillRect(0,0,256,64);
+  // 用白色做遮罩：窗格为亮，其余透明
+  g.clearRect(0,0,256,64);
+  g.fillStyle='rgba(190,225,255,0.92)';
+  for (var i=0;i<3;i++){
+    g.fillRect(10+i*86, 14, 66, 36);
+    g.fillStyle='rgba(120,180,240,0.5)';
+    g.fillRect(10+i*86, 44, 66, 6);
+    g.fillStyle='rgba(190,225,255,0.92)';
+  }
+  var t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+var pools = {train:[], low:[], gate:[], sign:[], coin:[], power:[]};
+
+function buildTrain(o){
+  var g = new THREE.Group();
+  var bodyM = mat(o.color,{rough:0.55, metal:0.25});
+  var body = new THREE.Mesh(boxG(1.78,2.0,1), bodyM);
+  body.position.y = 1.05; body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  var roof = new THREE.Mesh(boxG(1.86,0.14,1), mat(0x2a303c,{rough:0.7}));
+  roof.position.y = 2.02; roof.castShadow = true; g.add(roof);
+  var skirt = new THREE.Mesh(boxG(1.8,0.16,1), mat(0x14181f,{rough:0.8}));
+  skirt.position.y = 0.1; g.add(skirt);
+  // 窗带
+  var wm = new THREE.MeshBasicMaterial({map:getWindowTex(), transparent:true, opacity:0.95});
+  for (var s=-1;s<=1;s+=2){
+    var win = new THREE.Mesh(new THREE.PlaneGeometry(1,0.62), wm);
+    win.position.set(s*0.895, 1.42, 0);
+    win.rotation.y = s>0? Math.PI/2 : -Math.PI/2;
+    g.add(win);
+  }
+  // 车头灯
+  var hlM = new THREE.MeshBasicMaterial({color:0xfff0c0});
+  for (var h=-1;h<=1;h+=2){
+    var hl = new THREE.Mesh(new THREE.CircleGeometry(0.12,12), hlM);
+    hl.position.set(h*0.55, 0.62, 0.505);
+    g.add(hl);
+  }
+  var shield = new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.5), mat(0x0f2233,{rough:0.2,metal:0.6}));
+  shield.position.set(0,1.62,0.506); g.add(shield);
+  g.userData.body = body; g.userData.roof = roof; g.userData.win = [];
+  g.userData.win = g.children.filter(function(c){ return c.geometry && c.geometry.type==='PlaneGeometry' && c.material.map; });
+  return g;
+}
+function buildLow(o){
+  var g = new THREE.Group();
+  var b = new THREE.Mesh(boxG(1.5,0.5,0.2), new THREE.MeshStandardMaterial({map:getHazardTex(), roughness:0.7}));
+  b.position.y = 0.3; b.castShadow = true; b.receiveShadow = true; g.add(b);
+  var post1 = new THREE.Mesh(boxG(0.07,0.62,0.07), mat(0x2b3446,{rough:0.8}));
+  post1.position.set(-0.68,0.31,0); g.add(post1);
+  var post2 = post1.clone(); post2.position.x = 0.68; g.add(post2);
+  return g;
+}
+function buildGate(o){
+  var g = new THREE.Group();
+  var postM = mat(0x3b465c,{rough:0.6, metal:0.5});
+  for (var s=-1;s<=1;s+=2){
+    var p = new THREE.Mesh(boxG(0.12,2.2,0.12), postM);
+    p.position.set(s*0.82, 1.1, 0); p.castShadow = true; g.add(p);
+  }
+  var top = new THREE.Mesh(boxG(1.86,0.2,0.16), mat(0xb8433f,{rough:0.5,metal:0.3}));
+  top.position.y = 2.2; top.castShadow = true; g.add(top);
+  var sign = new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.3), new THREE.MeshBasicMaterial({map:makeLabelTex('STOP','#ffdede','#b8433f'), transparent:true}));
+  sign.position.set(0,1.86,0.09); g.add(sign);
+  return g;
+}
+function buildSign(o){
+  var g = new THREE.Group();
+  var board = new THREE.Mesh(boxG(1.5,0.5,0.09), new THREE.MeshStandardMaterial({map:getHazardTex(), roughness:0.7}));
+  board.position.y = 1.72; board.castShadow = true; g.add(board);
+  var frame = new THREE.Mesh(boxG(1.58,0.08,0.14), mat(0x2b3446,{rough:0.8}));
+  frame.position.y = 2.02; g.add(frame);
+  for (var s=-1;s<=1;s+=2){
+    var bar = new THREE.Mesh(boxG(0.05,0.36,0.05), mat(0x2b3446,{rough:0.8}));
+    bar.position.set(s*0.6, 2.2, 0); g.add(bar);
+  }
+  return g;
+}
+function buildCoin(o){
+  var g = new THREE.Group();
+  var coin = new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.05,20),
+    new THREE.MeshStandardMaterial({color:0xffc93c, roughness:0.32, metalness:0.85, emissive:0x8a5c00, emissiveIntensity:0.55}));
+  coin.rotation.x = Math.PI/2; coin.castShadow = false;
+  g.add(coin);
+  g.userData.coin = coin;
+  return g;
+}
+function buildPower(o){
+  var g = new THREE.Group();
+  var colors = {magnet:0x59c6ff, jet:0xffa24d, x2:0xb782ff, shoes:0x5cffa8, board:0x4ff0cf};
+  var c = colors[o.power]||0x59c6ff;
+  var core = new THREE.Mesh(sphG(0.19,16), new THREE.MeshStandardMaterial({
+    color:c, roughness:0.2, metalness:0.4, emissive:c, emissiveIntensity:0.85, transparent:true, opacity:0.92}));
+  g.add(core);
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(0.27,0.022,8,26), new THREE.MeshBasicMaterial({color:c}));
+  ring.rotation.x = Math.PI/2; g.add(ring);
+  var ring2 = ring.clone(); ring2.rotation.x = Math.PI/3.2; g.add(ring2);
+  g.userData.spin = [ring, ring2, core];
+  var label = new THREE.Sprite(new THREE.SpriteMaterial({map:makeIconTex(o.power), transparent:true, depthTest:false}));
+  label.scale.set(0.42,0.42,1); label.position.set(0,0,0.02);
+  g.add(label);
+  return g;
+}
+function makeLabelTex(text, fg, bg){
+  var c = document.createElement('canvas'); c.width=128; c.height=64;
+  var g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0,0,128,64);
+  g.fillStyle = fg; g.font='bold 40px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(text,64,34);
+  return new THREE.CanvasTexture(c);
+}
+function makeIconTex(p){
+  var c = document.createElement('canvas'); c.width=128; c.height=128;
+  var g = c.getContext('2d');
+  g.font='bold 84px "Segoe UI Symbol",sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle='#ffffff';
+  var map = {magnet:'🧲', jet:'🚀', x2:'×2', shoes:'👟', board:'🛹'};
+  g.fillText(map[p]||'★', 64, 70);
+  return new THREE.CanvasTexture(c);
+}
+
+function attachMesh(o){
+  var kind = o.kind;
+  var g = (pools[kind] && pools[kind].length) ? pools[kind].pop() : null;
+  if (!g){
+    if (kind==='train') g = buildTrain(o);
+    else if (kind==='low') g = buildLow(o);
+    else if (kind==='gate') g = buildGate(o);
+    else if (kind==='sign') g = buildSign(o);
+    else if (kind==='coin') g = buildCoin(o);
+    else if (kind==='power') g = buildPower(o);
+  }
+  if (!g) return;
+  if (kind==='train'){
+    g.scale.set(1,1,o.len);
+    // 窗带重复
+    var winTex = getWindowTex().clone();
+    winTex.needsUpdate = true;
+    winTex.repeat.set(Math.max(2, Math.round(o.len/4.6)), 1);
+    for (var i=0;i<g.userData.win.length;i++){
+      g.userData.win[i].material = g.userData.win[i].material.clone();
+      g.userData.win[i].material.map = winTex;
+      g.userData.win[i].material.needsUpdate = true;
+    }
+    g.userData.body.material.color.set(o.color);
+    g.visible = true;
+  }
+  sceneG.add(g);
+  o.mesh = g;
+}
+function detachMesh(o){
+  if (!o.mesh) return;
+  sceneG.remove(o.mesh);
+  if (pools[o.kind]) pools[o.kind].push(o.mesh);
+  o.mesh = null;
+}
+
+/* ================== 关卡生成 ================== */
+function rnd3(){ return Math.floor(Math.random()*3); }
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function addTrain(lane,dz,len){ G.objs.push({kind:'train',lane:lane,x:LANES[lane],dz:dz,len:len,h:2.06,color:pick(TRAIN_COLORS)}); }
+function addLow(lane,dz){ G.objs.push({kind:'low',lane:lane,x:LANES[lane],dz:dz,len:0.5,h:0.55}); }
+function addGate(lane,dz){ G.objs.push({kind:'gate',lane:lane,x:LANES[lane],dz:dz,len:0.4,h:2.3}); }
+function addSign(lane,dz){ G.objs.push({kind:'sign',lane:lane,x:LANES[lane],dz:dz,len:0.35,h:2.02,hLow:1.34}); }
+function addCoinLine(lane,dz,n,step,h){
+  for (var i=0;i<n;i++) G.objs.push({kind:'coin',lane:lane,x:LANES[lane],dz:dz+i*(step||1.4),len:0,h:(h===undefined?0.95:h)});
+}
+function addPower(lane,dz,p){ G.objs.push({kind:'power',lane:lane,x:LANES[lane],dz:dz,len:0,h:1.15,power:p}); }
+
+function laneFree(lane,at,len){
+  for (var i=0;i<G.objs.length;i++){
+    var o=G.objs[i];
+    if (o.kind!=='train' || o.lane!==lane) continue;
+    var s=G.travel+o.dz-o.len/2-2.2, e=G.travel+o.dz+o.len/2+2.2;
+    if (at<e && at+len>s) return false;
+  }
+  return true;
+}
+function spawnRow(at){
+  var dz = at - G.travel, used = {}, r = Math.random();
+  var hard = Math.min(1, G.travel/700);
+  var avail = [0,1,2].filter(function(x){ return laneFree(x, at, 16); });
+  function grab(ex){
+    var pool = (ex===undefined)? avail.slice() : avail.filter(function(x){ return x!==ex; });
+    if (!pool.length) return -1;
+    return pick(pool);
+  }
+  if (r<0.28){
+    var l=grab(); if (l>=0){ addTrain(l,dz,12+Math.random()*10); used[l]=1; }
+  } else if (r<0.43 && G.travel>140){
+    var l1=grab();
+    if (l1>=0){
+      var tl=12+Math.random()*8; addTrain(l1,dz,tl); used[l1]=1;
+      avail=avail.filter(function(x){ return x!==l1; });
+      var l2=pick(avail.concat([l1]));
+      if (l2!==l1){ addTrain(l2,dz+(Math.random()<0.5?0:5),10+Math.random()*8); used[l2]=1; }
+    }
+  } else if (r<0.59){
+    var l3=grab();
+    if (l3>=0){
+      addLow(l3,dz); used[l3]=1;
+      if (G.travel>220 && Math.random()<0.45+hard*0.2){
+        var l4=grab(l3); if (l4>=0){ addLow(l4,dz); used[l4]=1; }
+      }
+    }
+  } else if (r<0.70){
+    var l5=grab();
+    if (l5>=0){
+      addGate(l5,dz); used[l5]=1;
+      if (G.travel>180 && Math.random()<0.65){ var l6=grab(l5); if (l6>=0){ addLow(l6,dz); used[l6]=1; } }
+    }
+  } else if (r<0.80){
+    for (var q=0;q<3;q++){ if (laneFree(q,at,4)) addSign(q,dz); }
+    addCoinLine(rnd3(), dz+5.5, 5, 1.4);
+    return;
+  } else if (r<0.90){
+    var l7=grab();
+    if (l7>=0){
+      addTrain(l7,dz,13+Math.random()*5); used[l7]=1;
+      var l8=grab(l7); if (l8>=0){ addLow(l8,dz+7); used[l8]=1; }
+    }
+  }
+  var free=[0,1,2].filter(function(x){ return !used[x]; });
+  if (free.length && Math.random()<0.85){
+    var cf=pick(free);
+    if (laneFree(cf,at,8)) addCoinLine(cf,dz+1.5,4+Math.floor(Math.random()*3),1.35);
+  }
+  if (free.length && Math.random()<0.1){
+    var pf=pick(free);
+    if (laneFree(pf,at,4)) addPower(pf,dz+3,pick(['magnet','jet','x2','shoes','board']));
+  }
+}
+
+/* ================== 操作 ================== */
+function moveLane(d){
+  if (G.state!=='play') return;
+  var nl=PL.lane+d;
+  if (nl<0||nl>2) return;
+  PL.lane=nl; sfx('slide');
+}
+function doJump(){
+  if (G.state!=='play') return;
+  if (!PL.onGround || PL.slide>0) return;
+  if (G.fx.jet>0) return;
+  PL.vy = G.fx.shoes>0? 9.6:6.7; PL.jump=true; PL.onGround=false; sfx('jump');
+}
+function doSlide(){
+  if (G.state!=='play') return;
+  if (G.fx.jet>0) return;
+  if (PL.y>0.12){ PL.vy=-8; PL.jump=false; }
+  PL.slide=0.72; sfx('slide');
+}
+function useBoard(){
+  if (G.state!=='play') return;
+  if (G.boards<=0 || G.boardT>0) return;
+  G.boards--; G.boardT=26; sfx('power');
+  addPop(PL.x,1.3,'滑板启动！','#7dffd4');
+}
+
+window.addEventListener('keydown', function(e){
+  var k=e.key;
+  if (k==='ArrowLeft'||k==='a'||k==='A'){ moveLane(-1); e.preventDefault(); }
+  else if (k==='ArrowRight'||k==='d'||k==='D'){ moveLane(1); e.preventDefault(); }
+  else if (k==='ArrowUp'||k==='w'||k==='W'||k===' '){ doJump(); e.preventDefault(); }
+  else if (k==='ArrowDown'||k==='s'||k==='S'){ doSlide(); e.preventDefault(); }
+  else if (k==='b'||k==='B'){ useBoard(); }
+  else if (k==='p'||k==='P'||k==='Escape'){ togglePause(); }
+});
+
+var tx0=0,ty0=0,touching=false,moved=false;
+cv.addEventListener('touchstart', function(e){
+  var t=e.changedTouches[0]; tx0=t.clientX; ty0=t.clientY; touching=true; moved=false;
+},{passive:true});
+cv.addEventListener('touchmove', function(e){
+  if(!touching) return;
+  var t=e.changedTouches[0], dx=t.clientX-tx0, dy=t.clientY-ty0;
+  if (moved) return;
+  if (Math.abs(dx)>34||Math.abs(dy)>34){
+    moved=true;
+    if (Math.abs(dx)>Math.abs(dy)) moveLane(dx>0?1:-1);
+    else { if (dy<0) doJump(); else doSlide(); }
+  }
+},{passive:true});
+cv.addEventListener('touchend', function(){ touching=false; },{passive:true});
+
+document.getElementById('pad').addEventListener('click', function(e){
+  var b=e.target.closest? e.target.closest('.padbtn') : null;
+  if (!b) return;
+  var act=b.getAttribute('data-act');
+  if (act==='left') moveLane(-1);
+  else if (act==='right') moveLane(1);
+  else if (act==='up') doJump();
+  else if (act==='down') doSlide();
+  else if (act==='board') useBoard();
+});
+
+/* ================== 面板 / HUD ================== */
+var overPanel=document.getElementById('over'), pausePanel=document.getElementById('pause'),
+    selectPanel=document.getElementById('select'), hud=document.getElementById('hud'), pad=document.getElementById('pad');
+var hudScore=document.getElementById('score'), hudCoins=document.getElementById('coins'),
+    hudDist=document.getElementById('dist'), hudLife=document.getElementById('lifePill'),
+    hudBoard=document.getElementById('boardCnt'), fxbar=document.getElementById('fxbar');
+
+function currentScore(){ return Math.floor(G.scoreAcc)+G.coins*60; }
+
+function gameOver(){
+  G.state='over'; sfx('over');
+  var sc=currentScore(), rec=sc>G.best;
+  if (rec){ G.best=sc; localStorage.setItem('subway_best_v1', String(sc)); }
+  document.getElementById('oScore').textContent=sc;
+  document.getElementById('oDist').textContent=Math.floor(G.travel)+'m';
+  document.getElementById('oCoins').textContent=G.coins;
+  document.getElementById('overSub').textContent = G.lives>1? '被列车员追上了':'撞上了障碍物，列车员赶上了';
+  document.getElementById('recBadge').classList.toggle('hidden', !rec);
+  document.getElementById('bestShow').textContent=Math.floor(G.best);
+  overPanel.classList.remove('hidden');
+  pad.classList.remove('on');
+}
+function togglePause(){
+  if (G.state==='play'){ G.state='pause'; pausePanel.classList.remove('hidden'); }
+  else if (G.state==='pause'){ G.state='play'; pausePanel.classList.add('hidden'); last=performance.now(); }
+}
+function reset(){
+  G.t=0; G.travel=0; G.speed=11.5; G.scoreAcc=0; G.coins=0;
+  G.lives=2; G.invuln=0; G.penalty=0; G.nextSpawn=32;
+  G.boards=3; G.boardT=0; G.guardT=0;
+  G.fx={magnet:0,jet:0,x2:0,shoes:0};
+  for (var i=0;i<G.objs.length;i++) detachMesh(G.objs[i]);
+  G.objs.length=0; clearPops();
+  PL.lane=1; PL.x=0; PL.y=0; PL.vy=0; PL.slide=0; PL.jump=false; PL.lean=0; PL.onGround=true;
+  guardRoot.visible=false;
+}
+function startGame(){
+  reset();
+  G.state='play';
+  selectPanel.classList.add('hidden');
+  overPanel.classList.add('hidden');
+  pausePanel.classList.add('hidden');
+  hud.classList.remove('hidden');
+  if (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) pad.classList.add('on');
+  last=performance.now();
+}
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('againBtn').addEventListener('click', startGame);
+document.getElementById('changeBtn').addEventListener('click', function(){ backToSelect(); });
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
+document.getElementById('resumeBtn').addEventListener('click', togglePause);
+document.getElementById('quitBtn').addEventListener('click', backToSelect);
+
+function backToSelect(){
+  G.state='select';
+  overPanel.classList.add('hidden'); pausePanel.classList.add('hidden'); hud.classList.add('hidden');
+  selectPanel.classList.remove('hidden');
+  pad.classList.remove('on');
+  for (var i=0;i<G.objs.length;i++) detachMesh(G.objs[i]);
+  G.objs.length=0; clearPops();
+  document.getElementById('bestShow').textContent=Math.floor(G.best);
+}
+
+/* ================== 浮动文字 ================== */
+function addPop(x,h,text,color){
+  var sp = new THREE.Sprite(new THREE.SpriteMaterial({map:makePopTex(text, color||'#ffd95e'), transparent:true, depthTest:false, depthWrite:false}));
+  sp.scale.set(1.5,0.42,1);
+  sp.position.set(x,h,0);
+  sceneG.add(sp);
+  G.pops.push({sp:sp, t:0, life:0.95, dz:0});
+}
+function makePopTex(text, color){
+  var c=document.createElement('canvas'); c.width=256; c.height=72;
+  var g=c.getContext('2d');
+  g.font='bold 44px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.textAlign='center'; g.textBaseline='middle';
+  g.lineWidth=8; g.strokeStyle='rgba(0,0,0,0.55)'; g.strokeText(text,128,38);
+  g.fillStyle=color; g.fillText(text,128,38);
+  return new THREE.CanvasTexture(c);
+}
+function clearPops(){
+  for (var i=0;i<G.pops.length;i++){
+    sceneG.remove(G.pops[i].sp);
+    if (G.pops[i].sp.material.map) G.pops[i].sp.material.map.dispose();
+    G.pops[i].sp.material.dispose();
+  }
+  G.pops.length=0;
+}
+
+/* ================== 碰撞 ================== */
+function crash(o){
+  if (G.invuln>0 || G.fx.jet>0) return;
+  if (G.boardT>0){
+    G.boardT=0; G.invuln=1.3;
+    addPop(PL.x,1.2,'滑板挡下！','#7dffd4'); sfx('hit'); return;
+  }
+  sfx('hit');
+  if (G.lives>1){
+    G.lives=1; G.invuln=1.7; G.penalty=2.4; G.guardT=0.001;
+    var moved=rescueLane();
+    if (moved){ PL.vy=4.2; PL.jump=true; PL.onGround=false; }
+    else if (o && o.kind==='train'){ PL.y=o.h; PL.vy=0; PL.jump=false; PL.onGround=true; }
+    else { PL.vy=4.2; PL.jump=true; PL.onGround=false; }
+    addPop(PL.x,PL.y+1.75,'小心！列车员来了','#ff9a6b');
+  } else gameOver();
+}
+function rescueLane(){
+  var cands=[PL.lane-1,PL.lane+1,PL.lane-2,PL.lane+2];
+  for (var i=0;i<cands.length;i++){
+    var l=cands[i];
+    if (l<0||l>2) continue;
+    var ok=true;
+    for (var j=0;j<G.objs.length;j++){
+      var o=G.objs[j];
+      if (o.lane!==l) continue;
+      var half=(o.len||0.5)/2+0.6;
+      if (o.dz>half||o.dz<half*-1) continue;
+      if (o.kind==='train'||o.kind==='gate'||o.kind==='sign'||o.kind==='low'){ ok=false; break; }
+    }
+    if (ok){ PL.lane=l; return true; }
+  }
+  return false;
+}
+function applyPower(p){
+  sfx('power');
+  if (p==='magnet'){ G.fx.magnet=10; addPop(PL.x,PL.y+1.8,'磁铁 10s','#8fd8ff'); }
+  else if (p==='jet'){ G.fx.jet=7; addPop(PL.x,PL.y+1.8,'喷射背包 7s','#ffb86b'); }
+  else if (p==='x2'){ G.fx.x2=12; addPop(PL.x,PL.y+1.8,'双倍得分 12s','#c79bff'); }
+  else if (p==='shoes'){ G.fx.shoes=10; addPop(PL.x,PL.y+1.8,'超级跑鞋 10s','#7dffa0'); }
+  else if (p==='board'){ G.boards=Math.min(5,G.boards+1); addPop(PL.x,PL.y+1.8,'获得滑板 +1','#7dffd4'); }
+}
+
+/* ================== 更新 ================== */
+function update(dt){
+  G.t+=dt;
+  G.invuln=Math.max(0,G.invuln-dt);
+  G.penalty=Math.max(0,G.penalty-dt);
+  for (var k in G.fx) G.fx[k]=Math.max(0,G.fx[k]-dt);
+  if (G.boardT>0) G.boardT=Math.max(0,G.boardT-dt);
+  if (G.lives<2 && G.guardT<1) G.guardT=Math.min(1,G.guardT+dt*1.2);
+
+  G.speed=Math.min(31, 11.5+G.travel*0.0135);
+  var v=G.speed*(G.fx.jet>0?1.25:1)*(G.penalty>0?0.72:1);
+  G.travel+=v*dt;
+  G.scoreAcc+=v*dt*(G.fx.x2>0?2:1);
+
+  var tx=LANES[PL.lane], prevX=PL.x;
+  PL.x += (tx-PL.x)*Math.min(1,dt*11);
+  PL.lean = (tx-PL.x)*0.42;
+
+  if (G.fx.jet>0){
+    PL.y += (3.4-PL.y)*Math.min(1,dt*7);
+    PL.vy=0; PL.jump=false; PL.slide=0;
+  } else {
+    var gh=0;
+    for (var i2=0;i2<G.objs.length;i2++){
+      var o2=G.objs[i2];
+      if (o2.kind==='train' && o2.lane===PL.lane && Math.abs(o2.dz)<=o2.len/2-0.15){
+        if (o2.h>gh) gh=o2.h;
+      }
+    }
+    var prevY=PL.y;
+    PL.vy-=GRAV*dt; PL.y+=PL.vy*dt;
+    if (PL.vy<=0 && prevY>=gh-0.03 && PL.y<=gh){ PL.y=gh; PL.vy=0; PL.jump=false; PL.onGround=true; }
+    else if (PL.y>gh+0.02) PL.onGround=false;
+    if (PL.y<=0){ PL.y=0; if (PL.vy<0) PL.vy=0; PL.onGround=true; }
+    if (PL.slide>0) PL.slide=Math.max(0,PL.slide-dt);
+  }
+
+  PL.phase += dt*(6.5+v*0.14);
+
+  for (var a=0;a<G.objs.length;a++) G.objs[a].dz -= v*dt;
+
+  for (var m=0;m<G.pops.length;m++){
+    var pp=G.pops[m]; pp.t+=dt; pp.dz-=v*dt;
+    pp.sp.position.z=pp.dz; pp.sp.position.y += dt*0.55;
+    pp.sp.material.opacity = Math.max(0, 1-pp.t/pp.life);
+  }
+  G.pops = G.pops.filter(function(p){ return p.t<p.life; });
+
+  if (G.fx.magnet>0){
+    for (var b=0;b<G.objs.length;b++){
+      var c=G.objs[b];
+      if (c.kind!=='coin'||c.dead) continue;
+      if (c.dz>-0.5 && c.dz<16){
+        c.x += (PL.x-c.x)*Math.min(1,dt*7);
+        if (Math.abs(c.x-PL.x)<0.35) c.x=PL.x;
+      }
+    }
+  }
+
+  if (G.invuln<=0 && G.fx.jet<=0){
+    for (var n=0;n<G.objs.length;n++){
+      var ob=G.objs[n];
+      var half=(ob.len||0.4)/2+0.42;
+      if (ob.dz>half||ob.dz<-half) continue;
+      if (ob.lane!==PL.lane) continue;
+      if (ob.kind==='train'){ if (PL.y < ob.h-0.1) crash(ob); }
+      else if (ob.kind==='low'){ if (PL.y < ob.h-0.02) crash(ob); }
+      else if (ob.kind==='gate'){ crash(ob); }
+      else if (ob.kind==='sign'){ var top=PL.y+(PL.slide>0?0.95:CH); if (top>ob.hLow) crash(ob); }
+    }
+  }
+
+  for (var p2=0;p2<G.objs.length;p2++){
+    var it=G.objs[p2];
+    if (it.dead) continue;
+    if (it.kind==='coin'){
+      if (Math.abs(it.dz)<0.8 && Math.abs(it.x-PL.x)<0.66){
+        it.dead=true; G.coins++; addPop(it.x,it.h+0.25,'+1','#ffd95e'); sfx('coin');
+      }
+    } else if (it.kind==='power'){
+      if (Math.abs(it.dz)<0.9 && it.lane===PL.lane){ it.dead=true; applyPower(it.power); }
+    }
+  }
+
+  var keep=[];
+  for (var q=0;q<G.objs.length;q++){
+    var obj=G.objs[q];
+    if (obj.dead || obj.dz<-8.5){ if (!obj.dead) detachMesh(obj); }
+    else keep.push(obj);
+  }
+  G.objs=keep;
+
+  var guard=0;
+  while (G.nextSpawn < G.travel+130 && guard<60){
+    spawnRow(G.nextSpawn);
+    var gap=13.5+Math.random()*7-Math.min(3,G.travel/450);
+    G.nextSpawn+=Math.max(9.5,gap);
+    guard++;
+  }
+}
+
+/* ================== 场景同步 ================== */
+function syncScene(){
+  // 静态滚动
+  for (var i=0;i<sleepers.length;i++){
+    var sp=sleepers[i];
+    var z = sp.userData.off - (G.travel % 1.5) - 3.0 + Math.floor(i/1)*0;
+    sp.position.z = ((sp.userData.off - G.travel % 1.5) + 140) % 105 - 4;
+  }
+  for (var p=0;p<pillars.length;p++){
+    pillars[p].position.z = ((pillars[p].userData.off - G.travel % 9) + 240) % 234 - 4;
+    pillars[p].position.x = (p%2? 1:-1) * 4.4;
+  }
+  for (var l=0;l<lamps.length;l++){
+    lamps[l].position.z = ((lamps[l].userData.off - G.travel % 13) + 240) % 234 - 4;
+    lamps[l].position.x = (l%2? 1:-1) * 2.1;
+  }
+
+  // 物件
+  for (var k=0;k<G.objs.length;k++){
+    var o=G.objs[k];
+    if (!o.mesh) attachMesh(o);
+    if (!o.mesh) continue;
+    o.mesh.position.set(o.x, 0, o.dz);
+    if (o.kind==='coin'){
+      o.mesh.userData.coin.rotation.y = G.t*3.2 + o.dz*0.5;
+      o.mesh.position.y = o.h + Math.sin(G.t*2.2+o.dz*0.2)*0.05;
+    } else if (o.kind==='power'){
+      o.mesh.position.y = o.h + Math.sin(G.t*2+o.dz*0.2)*0.06;
+      o.mesh.rotation.y = G.t*1.6;
+      var ring2=o.mesh.userData.spin[1]; ring2.rotation.z = G.t*2.2;
+    } else if (o.kind==='gate' || o.kind==='sign' || o.kind==='low'){
+      o.mesh.position.y = 0;
+    }
+  }
+
+  // 玩家
+  playerRoot.position.set(PL.x, PL.y, 0);
+  playerRoot.rotation.set(0,0,-PL.lean);
+  var run = PL.grounded!==false;
+  var sw=Math.sin(PL.phase), cw=Math.cos(PL.phase);
+  var air = PL.y>0.02 && !PL.onGround;
+  if (PL.slide>0){
+    playerRoot.rotation.x = 1.15;
+    player.legL.rotation.x = 0.15; player.legR.rotation.x = 0.05;
+    player.armL.rotation.x = -0.5; player.armR.rotation.x = -0.5;
+  } else if (G.fx.jet>0){
+    playerRoot.rotation.x = -0.28;
+    player.legL.rotation.x = 0.25; player.legR.rotation.x = -0.15;
+    player.armL.rotation.x = -1.9; player.armR.rotation.x = -1.9;
+  } else if (air){
+    playerRoot.rotation.x = -0.12;
+    player.legL.rotation.x = -0.55; player.legR.rotation.x = 0.35;
+    player.armL.rotation.x = -1.2; player.armR.rotation.x = -0.7;
+  } else {
+    playerRoot.rotation.x = 0;
+    player.legL.rotation.x = sw*0.85; player.legR.rotation.x = -sw*0.85;
+    player.armL.rotation.x = -sw*0.62; player.armR.rotation.x = sw*0.62;
+    player.legL.rotation.z = 0; player.legR.rotation.z = 0;
+  }
+  playerRoot.position.y = PL.y + (PL.slide>0?0:Math.abs(cw)*0.03);
+  if (G.boardT>0){
+    // 滑板：脚下加一块板
+    ensureBoard();
+    boardMesh.visible = true;
+    boardMesh.position.set(PL.x, PL.y+0.06, 0.02);
+    boardMesh.rotation.y = 0;
+    boardMesh.rotation.x = 0;
+    boardMesh.rotation.z = -PL.lean*1.2;
+  } else if (boardMesh) boardMesh.visible = false;
+
+  // 列车员
+  if (G.lives<2){
+    guardRoot.visible = true;
+    var side = PL.x>0.1? -1:1;
+    guardRoot.position.set(PL.x+side*1.45, 0, -2.0);
+    guardRoot.rotation.y = 0;
+    var bob = Math.sin(G.t*9)*0.05;
+    guardRoot.position.y = bob;
+    guardRoot.rotation.x = Math.sin(G.t*9)*0.05;
+    guardRoot.scale.setScalar(0.9 + G.guardT*0.0);
+    guardRoot.visible = G.guardT>0.02;
+  } else guardRoot.visible=false;
+
+  // 相机
+  camG.position.x += (PL.x*0.55 - camG.position.x)*0.12;
+  camG.position.y = CAM_Y + PL.y*0.35;
+  camG.lookAt(PL.x*0.42, LOOK_Y + PL.y*0.55, LOOK_Z);
+
+  keyLight.position.set(-5+PL.x, 10, -7);
+  keyLight.target.position.set(PL.x, 0, 1.5);
+  fillLight.position.set(PL.x, 4.2, -3.4);
+
+  // 无敌闪烁
+  if (G.invuln>0){
+    playerRoot.visible = (Math.floor(G.t*14)%2)===0 || G.invuln<0.3;
+  } else playerRoot.visible = true;
+}
+var boardMesh=null;
+function ensureBoard(){
+  if (boardMesh) return;
+  var g = new THREE.Group();
+  var b = new THREE.Mesh(boxG(0.52,0.07,0.92), mat(0x2ee0c0,{rough:0.3, metal:0.5, emissive:0x0d6f5c, ei:0.8}));
+  g.add(b);
+  var w1=new THREE.Mesh(boxG(0.14,0.10,0.14), mat(0x16202c,{rough:0.6}));
+  w1.position.set(0,-0.06,0.3); g.add(w1);
+  var w2=w1.clone(); w2.position.z=-0.3; g.add(w2);
+  sceneG.add(g); boardMesh=g;
+}
+
+/* ================== HUD ================== */
+var uiTick=0;
+function updateHUD(){
+  hudScore.textContent=currentScore();
+  hudCoins.textContent=G.coins;
+  hudDist.textContent=Math.floor(G.travel);
+  hudLife.querySelector('b').textContent=G.lives;
+  hudLife.style.opacity = G.lives>1?1:0.55;
+  hudBoard.textContent=G.boards;
+  var fx=[];
+  if (G.fx.magnet>0) fx.push(['🧲',G.fx.magnet,10]);
+  if (G.fx.jet>0) fx.push(['🚀',G.fx.jet,7]);
+  if (G.fx.x2>0) fx.push(['×2',G.fx.x2,12]);
+  if (G.fx.shoes>0) fx.push(['👟',G.fx.shoes,10]);
+  if (G.boardT>0) fx.push(['🛹',G.boardT,26]);
+  var html='';
+  for (var i=0;i<fx.length;i++){
+    html += '<div class="fxchip"><span>'+fx[i][0]+'</span><span>'+fx[i][1].toFixed(1)+'s</span>'
+         +  '<span class="bar"><i style="width:'+Math.min(100,fx[i][1]/fx[i][2]*100)+'%"></i></span></div>';
+  }
+  fxbar.innerHTML=html;
+}
+
+/* ================== 主循环 ================== */
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05, (now-last)/1000);
+  last=now;
+  if (G.state==='play'){ update(dt); syncScene(); updateHUD(); }
+  else if (G.state==='pause' || G.state==='over'){ syncScene(); }
+  if (G.state==='select') renderPreview(dt);
+  else renderer.render(sceneG, camG);
+  requestAnimationFrame(frame);
+}
+
+/* ================== 预览 ================== */
+var dragging=false, lastPX=0, dragVel=0;
+function renderPreview(dt){
+  if (!dragging){
+    if (autoSpin) previewRot[previewIdx] += dt*0.65;
+    else {
+      spinIdle += dt;
+      previewRot[previewIdx] += dragVel*dt;
+      dragVel *= Math.pow(0.0025, dt);
+    }
+  }
+  var m=previewRoots[previewIdx];
+  m.rotation.y = previewRot[previewIdx];
+  // 呼吸 + 轻微摆动，展示立体感
+  var t=performance.now()/1000;
+  m.position.y = Math.sin(t*1.6)*0.012;
+  var parts=m.userData.parts;
+  if (parts){
+    var s=Math.sin(t*1.6);
+    parts.armL.rotation.x = s*0.12;
+    parts.armR.rotation.x = -s*0.12;
+    parts.head.rotation.y = Math.sin(t*0.7)*0.10;
+    parts.head.rotation.x = Math.sin(t*1.1)*0.03;
+  }
+  camP.aspect=W/H; camP.updateProjectionMatrix();
+  renderer.render(sceneP, camP);
+}
+
+function pickChar(i){
+  if (i===previewIdx && previewRoots[i].visible) return;
+  previewRoots[previewIdx].visible=false;
+  previewIdx=i; G.ci=i;
+  previewRoots[i].visible=true;
+  document.getElementById('selName').textContent=CHARS[i].name;
+  document.getElementById('selTag').textContent=CHARS[i].tag;
+  var chips=document.getElementById('charGrid').children;
+  for (var c=0;c<chips.length;c++) chips[c].className='chip'+(c===i?' sel':'');
+  // 换人时重建游戏内主角
+  if (playerRoot){ sceneG.remove(playerRoot); }
+  playerRoot = buildCharacter(CHARS[i]);
+  sceneG.add(playerRoot);
+  player = playerRoot.userData.parts;
+  dragVel=0;
+}
+
+/* ================== 拖拽旋转 ================== */
+function bindDrag(){
+  var st=document.getElementById('selStage');
+  function down(e){
+    if (G.state!=='select') return;
+    dragging=true; lastPX=(e.touches?e.touches[0].clientX:e.clientX); dragVel=0;
+    st.classList.add('drag');
+    if (e.pointerId!==undefined && st.setPointerCapture) { try{ st.setPointerCapture(e.pointerId);}catch(err){} }
+  }
+  function move(e){
+    if (!dragging) return;
+    var px=(e.touches?e.touches[0].clientX:e.clientX);
+    var dx=px-lastPX; lastPX=px;
+    previewRot[previewIdx] += dx*0.011;
+    dragVel = dx*0.011/Math.max(0.016, 0.016) * 0.06;
+    if (e.cancelable) e.preventDefault();
+  }
+  function up(){ dragging=false; st.classList.remove('drag'); }
+  st.addEventListener('mousedown', down);
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+  st.addEventListener('touchstart', down, {passive:true});
+  st.addEventListener('touchmove', move, {passive:false});
+  st.addEventListener('touchend', up);
+  document.getElementById('flipBtn').addEventListener('click', function(){
+    previewRot[previewIdx] += Math.PI;
+  });
+  document.getElementById('faceBtn').addEventListener('click', function(){
+    previewRot[previewIdx] = Math.round(previewRot[previewIdx]/(Math.PI*2))*Math.PI*2;
+  });
+  document.getElementById('spinBtn').addEventListener('click', function(){
+    autoSpin=!autoSpin;
+    this.textContent = autoSpin? '自动旋转':'停止旋转';
+    this.style.borderColor = autoSpin? 'rgba(140,200,255,.34)':'rgba(87,232,194,.8)';
+  });
+}
+
+/* ================== 缩略图 ================== */
+function buildChips(){
+  var wrap=document.getElementById('charGrid');
+  wrap.innerHTML='';
+  var shots=renderThumbs();
+  for (var i=0;i<8;i++){
+    var d=document.createElement('div');
+    d.className='chip'+(i===G.ci?' sel':'');
+    d.innerHTML='<img src="'+shots[i]+'" alt="'+CHARS[i].name+'"><span>'+CHARS[i].name+'</span>';
+    (function(idx){ d.addEventListener('click', function(){ pickChar(idx); }); })(i);
+    wrap.appendChild(d);
+  }
+}
+function renderThumbs(){
+  var arr=[];
+  var size=160;
+  var cv2=document.createElement('canvas');
+  var prevSize={w:W,h:H};
+  renderer.setSize(size, size*1.2, false);
+  camP.aspect=1/1.2; camP.updateProjectionMatrix();
+  camP.position.set(0,1.22,3.15);
+  camP.lookAt(0,0.98,0);
+  for (var i=0;i<8;i++){
+    previewRoots[i].visible=true;
+    previewRoots[i].rotation.y = -0.45;
+    renderer.render(sceneP, camP);
+    cv2.width=size; cv2.height=size*1.2;
+    var g=cv2.getContext('2d');
+    g.clearRect(0,0,cv2.width,cv2.height);
+    g.drawImage(renderer.domElement,0,0,size,size*1.2);
+    arr.push(cv2.toDataURL('image/png'));
+    previewRoots[i].visible = (i===G.ci);
+    previewRoots[i].rotation.y = previewRot[i];
+  }
+  camP.aspect=W/H; camP.updateProjectionMatrix();
+  renderer.setSize(W,H,false);
+  framePreview();
+  return arr;
+}
+
+/* ---- 预览相机：把角色摆进选人页的「舞台区」 ---- */
+function framePreview(){
+  var st = document.getElementById('selStage');
+  if (!st) return;
+  var r = st.getBoundingClientRect();
+  var stageH = Math.max(120, r.height);
+  var fovY = 42*Math.PI/180;
+  var charH = 1.58, fill = 0.84;                       // 角色整体高 / 占舞台高度比例
+  var hv = charH*H/(2*fill*stageH);                    // 模型平面处半视高
+  var d = hv/Math.tan(fovY/2);                         // 相机距离
+  var stageMid = r.y + r.height*0.5;
+  var axisY = 0.95 - (H/2 - stageMid)*2*hv/H;          // 角色中心对应的视点高度
+  camP.position.set(0, axisY + 1.02, d);
+  camP.lookAt(0, axisY - 0.16, 0);
+}
+
+/* ================== 启动 ================== */
+function init(){
+  initRenderer();
+  initScenes();
+  bindDrag();
+  buildChips();
+  document.getElementById('bestShow').textContent=Math.floor(G.best);
+  document.getElementById('selName').textContent=CHARS[G.ci].name;
+  document.getElementById('selTag').textContent=CHARS[G.ci].tag;
+  framePreview();
+  fixColorSpace();
+  last=performance.now();
+  requestAnimationFrame(frame);
+}
+
+boot();
+})();
+</script>
+</body>
+</html>

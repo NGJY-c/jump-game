@@ -635,17 +635,10 @@ const FRAME_URLS = [
 ];
 
 const FRAME_NAMES = ['正面', '左前', '左侧', '左后', '背面', '右后', '右侧', '右前'];
-const FR_IMG = FRAME_URLS.map((list, ci) => list.map((u, k) => {
+const FR_IMG = FRAME_URLS.map(list => list.map(u => {
   const im = new Image();
   im.crossOrigin = 'anonymous';   // 允许把帧图画进 canvas 做镜像贴图
-  im.onload = () => {
-    if (typeof drawPreview === 'function') drawPreview();
-    try { if (MIR_TIMERS[ci + '_m' + k] || FR_TEX[ci + '_m' + k]) ensureMirror(ci, k); } catch (e) {}
-  };
-  let retried = false;
-  im.onerror = () => {   // 手机弱网常见：失败一次就补一次
-    if (!retried) { retried = true; setTimeout(() => { im.src = u + (u.indexOf('?') >= 0 ? '&' : '?') + 'r=1'; }, 800); }
-  };
+  im.onload = () => { if (typeof drawPreview === 'function') drawPreview(); };
   im.src = u;
   return im;
 }));
@@ -664,61 +657,33 @@ function getFrameTexture(ci, k) {
   }
   return FR_TEX[key];
 }
-function makeMirrorTex(ci, k) {
-  const im = FR_IMG[ci] && FR_IMG[ci][k];
-  if (!im || !im.complete || !im.naturalWidth) return null;
-  let tex = null;
-  try {
-    const cv = document.createElement('canvas');
-    cv.width = im.naturalWidth; cv.height = im.naturalHeight;
-    const cx = cv.getContext('2d');
-    cx.translate(cv.width, 0);
-    cx.scale(-1, 1);
-    cx.drawImage(im, 0, 0);
-    tex = new THREE.CanvasTexture(cv);
-    tex.encoding = THREE.sRGBEncoding;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.generateMipmaps = false;
-  } catch (e) { tex = null; }
-  return tex;
-}
-
-const MIR_TIMERS = {};
-function ensureMirror(ci, k) {
-  const key = ci + '_m' + k;
-  const slot = FR_TEX[key];
-  if (slot && slot.isTexture) return slot;
-  const tex = makeMirrorTex(ci, k);
-  if (tex) {
-    FR_TEX[key] = tex;
-    if (MIR_TIMERS[key]) { clearInterval(MIR_TIMERS[key]); delete MIR_TIMERS[key]; }
-    // 如果角色此刻正用着这一帧的镜像，立刻换上（手机慢网下这一步很关键）
-    try {
-      if (player && player.sprite && player.frameIdx === k && player.frameMirror) {
-        player.sprite.material.map = tex;
-        player.sprite.material.needsUpdate = true;
-      }
-    } catch (e) {}
-    return tex;
-  }
-  // 帧图还没下载完（手机上 64 张远程图很慢）：持续轮询，一到位就补
-  if (!MIR_TIMERS[key]) {
-    let tries = 0;
-    MIR_TIMERS[key] = setInterval(() => {
-      tries++;
-      const got = ensureMirror(ci, k);
-      if (got && got.isTexture && MIR_TIMERS[key]) { clearInterval(MIR_TIMERS[key]); delete MIR_TIMERS[key]; }
-      else if (tries > 60 && MIR_TIMERS[key]) { clearInterval(MIR_TIMERS[key]); delete MIR_TIMERS[key]; }
-    }, 200);
-  }
-  return null;
-}
-
 function getMirrorTexture(ci, k) {
-  return ensureMirror(ci, k) || getFrameTexture(ci, k);
+  const key = ci + '_m' + k;
+  if (!FR_TEX[key]) {
+    FR_TEX[key] = { ready: false };
+    const build = () => {
+      const im = FR_IMG[ci] && FR_IMG[ci][k];
+      if (!im || !im.complete || !im.naturalWidth) return;
+      const cv = document.createElement('canvas');
+      cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+      const cx = cv.getContext('2d');
+      cx.translate(cv.width, 0);
+      cx.scale(-1, 1);
+      cx.drawImage(im, 0, 0);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      FR_TEX[key] = tex;
+    };
+    build();
+    const im = FR_IMG[ci] && FR_IMG[ci][k];
+    if (im && !im.complete) im.addEventListener('load', build, { once: true });
+  }
+  const t = FR_TEX[key];
+  return (t && t.ready !== false) ? t : getFrameTexture(ci, k);
 }
-
 function warmFrames(ci) { for (let k = 0; k < 8; k++) getFrameTexture(ci, k); }
 
 /* ================== 选人舞台：8 视角可自动旋转 / 手动拖拽旋转 ================== */
